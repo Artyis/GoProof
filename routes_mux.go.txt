@@ -1,0 +1,80 @@
+package PACKAGE
+
+import (
+ "fmt"
+ "net/http"
+ "reflect"
+ "runtime"
+ "strings"
+ "sync"
+ "sync/atomic"
+)
+
+type GoProofRoute struct {
+ Bound bool `json:"bound,omitempty"`
+ NilGuard string `json:"nilGuard,omitempty"`
+ ID int `json:"id"`
+ Mux int `json:"mux"`
+ Site string `json:"site"`
+ Pattern string `json:"pattern"`
+ Handler string `json:"handler"`
+ Mount bool `json:"mount,omitempty"`
+}
+type gpTrackedMux struct{ mux *http.ServeMux; site string; through bool; receiver any; expected,field,test string }
+func(m gpTrackedMux)bound(receiver any,expected,field,test string)gpTrackedMux{
+ m.receiver,m.expected,m.field,m.test=receiver,expected,field,test
+ return m
+}
+var gpRegistry = struct{
+ sync.Mutex
+ muxes map[*http.ServeMux]int
+ routes []GoProofRoute
+}{muxes:make(map[*http.ServeMux]int)}
+func GoProofRoutes() []GoProofRoute{
+ gpRegistry.Lock();defer gpRegistry.Unlock()
+ return append([]GoProofRoute(nil),gpRegistry.routes...)
+}
+type GoProofRouteTrace struct{IDs []int; Stopped,Bound bool; NilGuard string}
+type GoProofTraceKey struct{}
+var GoProofProbing atomic.Bool
+func gpTracked(m *http.ServeMux, site string, through bool) gpTrackedMux{return gpTrackedMux{mux:m,site:site,through:through}}
+func(m gpTrackedMux) HandleFunc(pattern string,h func(http.ResponseWriter,*http.Request)){
+ if h==nil{m.mux.HandleFunc(pattern,nil);return}
+ m.add(pattern,http.HandlerFunc(h))
+}
+func(m gpTrackedMux) Handle(pattern string,h http.Handler){
+ if h==nil{m.mux.Handle(pattern,nil);return}
+ if f,ok:=h.(http.HandlerFunc);ok&&f==nil{m.mux.Handle(pattern,h);return}
+ if _,ok:=h.(*http.ServeMux);ok{m.through=true}
+ m.add(pattern,h)
+}
+func(m gpTrackedMux)add(pattern string,h http.Handler){
+ name:=fmt.Sprintf("%T",h)
+ if fn,ok:=h.(http.HandlerFunc);ok{
+ if f:=runtime.FuncForPC(reflect.ValueOf(fn).Pointer());f!=nil{name=strings.TrimSuffix(f.Name(),"-fm")}
+ }
+ gpRegistry.Lock()
+ defer gpRegistry.Unlock()
+ id:=len(gpRegistry.routes)+1
+ m.mux.Handle(pattern,http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+ if trace,ok:=r.Context().Value(GoProofTraceKey{}).(*GoProofRouteTrace);ok{
+ if trace.Stopped{panic("multiple terminal handlers")}
+ trace.IDs=append(trace.IDs,id)
+ if len(trace.IDs)>32{panic("route cycle")}
+ if !m.through{
+ if name==m.expected&&m.receiver!=nil{
+ v:=reflect.ValueOf(m.receiver)
+ if v.Kind()==reflect.Pointer&&!v.IsNil(){
+ trace.Bound=true
+ if m.field!=""&&v.Elem().FieldByName(m.field).IsNil(){trace.NilGuard=m.test}
+ }
+ }
+ trace.Stopped=true;return
+ }
+ }
+ if !m.through&&GoProofProbing.Load(){return}
+ h.ServeHTTP(w,r)
+ }))
+ if gpRegistry.muxes[m.mux]==0{gpRegistry.muxes[m.mux]=len(gpRegistry.muxes)+1}
+ gpRegistry.routes=append(gpRegistry.routes,GoProofRoute{ID:id,Mux:gpRegistry.muxes[m.mux],Site:m.site,Pattern:pattern,Handler:name,Mount:m.through})
+}

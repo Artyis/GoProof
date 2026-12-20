@@ -1,0 +1,48 @@
+package PACKAGE
+import (
+ "context"
+ "encoding/json"
+ "net/http"
+ "net/http/httptest"
+ "os"
+ "strings"
+ "testing"
+ IMPORT
+)
+
+func TestGoProofRoutes(t *testing.T){
+ called:=false
+ gpProfile(t,func(resolve func(string)http.Handler,auth string){
+ if called{t.Fatal("duplicate profile")}
+ called=true
+ h:=resolve("")
+ routes:=gpapi.GoProofRoutes()
+ gpapi.GoProofProbing.Store(true)
+ defer gpapi.GoProofProbing.Store(false)
+ traces:=map[int][]int{}
+ for _,route:=range routes{
+ if route.Mount{continue}
+ pattern:=route.Pattern
+ method:="GET"
+ if i:=strings.IndexAny(pattern," \t");i>=0{method=pattern[:i];pattern=strings.TrimSpace(pattern[i:])}
+ j:=strings.IndexByte(pattern,'/')
+ if j<0{continue}
+ host,path:=pattern[:j],pattern[j:]
+ parts:=strings.Split(path,"/")
+ for i,s:=range parts{
+ if s=="{$}"{parts[i]=""}else if strings.HasPrefix(s,"{")&&strings.HasSuffix(s,"}"){parts[i]="goproof"}
+ }
+ tr:=new(gpapi.GoProofRouteTrace)
+ ctx:=context.WithValue(context.Background(),gpapi.GoProofTraceKey{},tr)
+ req:=httptest.NewRequestWithContext(ctx,method,strings.Join(parts,"/"),nil)
+ if host!=""{req.Host=host}
+ if auth!=""{req.Header.Set("Authorization",auth)}
+ h.ServeHTTP(httptest.NewRecorder(),req)
+ if tr.Stopped&&len(tr.IDs)>0&&tr.IDs[len(tr.IDs)-1]==route.ID{traces[route.ID]=tr.IDs;routes[route.ID-1].Bound=tr.Bound;routes[route.ID-1].NilGuard=tr.NilGuard}
+ }
+ if len(routes)!=len(gpapi.GoProofRoutes()){t.Fatal("registration changed during routing")}
+ data,err:=json.Marshal(struct{Routes []gpapi.GoProofRoute;Traces map[int][]int}{routes,traces});if err!=nil{t.Fatal(err)}
+ if err=os.WriteFile(OUTPUT,data,0600);err!=nil{t.Fatal(err)}
+ })
+ if !called{t.Fatal("profile never dispatched")}
+}

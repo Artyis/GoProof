@@ -1,0 +1,149 @@
+{
+  "goproof/examples.Transfer": {
+    "signature": "func(from, to, amount int64) (newFrom, newTo int64) | func(from int64, to int64, amount int64) (newFrom int64, newTo int64)",
+    "rules": [
+      "proof:requires amount \u003e 0",
+      "proof:requires from \u003e= amount",
+      "proof:requires to \u003e= 0",
+      "proof:requires to \u003c= 9223372036854775807 - amount",
+      "proof:ensures newFrom \u003e= 0",
+      "proof:ensures newTo \u003e= 0",
+      "proof:ensures newFrom + newTo == old(from) + old(to)"
+    ]
+  },
+  "goproof/examples.Withdraw": {
+    "signature": "func(balance, amount int64) int64 | func(balance int64, amount int64) int64",
+    "rules": [
+      "proof:requires amount \u003e 0",
+      "proof:requires balance \u003e= amount",
+      "proof:ensures result \u003e= 0",
+      "proof:ensures result == balance - amount"
+    ]
+  },
+  "goproof/examples/advanced.Count": {
+    "loopInvariants": [
+      "1 proof:invariant 0 \u003c= i \u0026\u0026 i \u003c= n",
+      "1 proof:invariant count == i"
+    ],
+    "signature": "func(n int) int | func(n int) int",
+    "rules": [
+      "proof:requires n \u003e= 0",
+      "proof:ensures result == n"
+    ]
+  },
+  "goproof/examples/advanced.Debit": {
+    "signature": "func(a *Account, amount int64) | func(a *goproof/examples/advanced.Account, amount int64)",
+    "rules": [
+      "proof:requires a != nil",
+      "proof:requires amount \u003e 0 \u0026\u0026 a.Balance \u003e= amount",
+      "proof:ensures a.Balance == old(a.Balance) - amount"
+    ]
+  },
+  "goproof/examples/advanced.Last": {
+    "signature": "func(a [3]int) int | func(a [3]int) int",
+    "rules": [
+      "proof:ensures result == a[2]"
+    ]
+  },
+  "goproof/examples/advanced.Replace": {
+    "signature": "func(a []int, i, x int) int | func(a []int, i int, x int) int",
+    "rules": [
+      "proof:requires 0 \u003c= i \u0026\u0026 i \u003c len(a)",
+      "proof:ensures a[i] == x",
+      "proof:ensures result == old(a[i])"
+    ]
+  },
+  "goproof/examples/advanced.withdraw": {
+    "signature": "func(balance, amount int64) int64 | func(balance int64, amount int64) int64",
+    "rules": [
+      "proof:requires balance \u003e= amount \u0026\u0026 amount \u003e 0",
+      "proof:ensures result \u003e= 0"
+    ]
+  },
+  "goproof/examples/backend.Compete": {
+    "signature": "func(k *models.Key, now, expires int64) | func(k *goproof/models.Key, now int64, expires int64)",
+    "rules": [
+      "proof:requires k != nil \u0026\u0026 now \u003e= 0 \u0026\u0026 k.Expires \u003c= now \u0026\u0026 expires \u003e now",
+      "proof:ensures k.Value == 1"
+    ]
+  },
+  "goproof/examples/backend.Counter": {
+    "signature": "func() int | func() int",
+    "rules": [
+      "proof:ensures result == 2"
+    ]
+  },
+  "goproof/examples/backend.Debit": {
+    "signature": "func(row *models.Row, amount int64, commit bool) | func(row *goproof/models.Row, amount int64, commit bool)",
+    "rules": [
+      "proof:requires row != nil \u0026\u0026 amount \u003e= 0 \u0026\u0026 amount \u003c= row.Balance",
+      "proof:invariant row.Balance \u003e= 0 \u0026\u0026 row.Version \u003e= 0",
+      "proof:requires row.Version \u003c 9223372036854775807",
+      "proof:ensures !commit || row.Balance == old(row.Balance)-amount",
+      "proof:ensures commit || row.Balance == old(row.Balance)"
+    ]
+  },
+  "goproof/examples/backend.Decide": {
+    "signature": "func(o *Order, approve bool) | func(o *goproof/examples/backend.Order, approve bool)",
+    "rules": [
+      "proof:requires o != nil \u0026\u0026 o.State == 0",
+      "proof:transition o.State o.State 0-\u003e1 0-\u003e2"
+    ]
+  },
+  "goproof/examples/backend.Joined": {
+    "signature": "func() int | func() int",
+    "rules": [
+      "proof:ensures result == 2"
+    ]
+  },
+  "goproof/examples/backend.Publish": {
+    "signature": "func() | func()",
+    "rules": [
+      "proof:concurrent"
+    ]
+  },
+  "goproof/examples/backend.Relay": {
+    "signature": "func(n int) int | func(n int) int",
+    "rules": [
+      "proof:ensures result == n"
+    ]
+  },
+  "goproof/examples/backend.Retry": {
+    "signature": "func(c *models.Consumer) | func(c *goproof/models.Consumer)",
+    "rules": [
+      "proof:requires c != nil \u0026\u0026 c.Next \u003e= 0 \u0026\u0026 c.Next \u003c 9223372036854775807",
+      "proof:requires c.Applied \u003e= 0 \u0026\u0026 c.Applied \u003c 9223372036854775807",
+      "proof:ensures c.Applied == old(c.Applied)+1 \u0026\u0026 c.Next == old(c.Next)+1"
+    ]
+  },
+  "goproof/models.KafkaApply": {
+    "signature": "func(c *Consumer, offset int64) | func(c *goproof/models.Consumer, offset int64)",
+    "rules": [
+      "proof:requires c != nil",
+      "proof:invariant c.Next \u003e= 0 \u0026\u0026 c.Applied \u003e= 0",
+      "proof:requires offset \u003e= 0 \u0026\u0026 offset \u003c= c.Next",
+      "proof:requires offset \u003c c.Next || (c.Next \u003c 9223372036854775807 \u0026\u0026 c.Applied \u003c 9223372036854775807)",
+      "proof:ensures c.Applied-old(c.Applied) == c.Next-old(c.Next)",
+      "proof:ensures offset != old(c.Next) || c.Next == old(c.Next)+1",
+      "proof:ensures offset == old(c.Next) || c.Next == old(c.Next)"
+    ]
+  },
+  "goproof/models.PGCommit": {
+    "signature": "func(row *Row, expected, balance int64, commit bool) | func(row *goproof/models.Row, expected int64, balance int64, commit bool)",
+    "rules": [
+      "proof:requires row != nil",
+      "proof:invariant row.Balance \u003e= 0 \u0026\u0026 row.Version \u003e= 0",
+      "proof:requires balance \u003e= 0 \u0026\u0026 row.Version \u003c 9223372036854775807",
+      "proof:ensures !commit || expected != old(row.Version) || (row.Balance == balance \u0026\u0026 row.Version == old(row.Version)+1)",
+      "proof:ensures (commit \u0026\u0026 expected == old(row.Version)) || (row.Balance == old(row.Balance) \u0026\u0026 row.Version == old(row.Version))"
+    ]
+  },
+  "goproof/models.RedisSetNX": {
+    "signature": "func(key *Key, now, expires, value int64) | func(key *goproof/models.Key, now int64, expires int64, value int64)",
+    "rules": [
+      "proof:requires key != nil \u0026\u0026 now \u003e= 0 \u0026\u0026 expires \u003e now",
+      "proof:ensures old(key.Expires) \u003e now || (key.Expires == expires \u0026\u0026 key.Value == value)",
+      "proof:ensures old(key.Expires) \u003c= now || (key.Expires == old(key.Expires) \u0026\u0026 key.Value == old(key.Value))"
+    ]
+  }
+}

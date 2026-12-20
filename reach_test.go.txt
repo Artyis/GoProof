@@ -1,0 +1,47 @@
+package %s
+import("testing";"runtime";"fmt";"path/filepath";"os";"strings";"encoding/json";%s)
+type gpWriter struct{ header gphttp.Header; code int }
+func(w *gpWriter)Header() gphttp.Header{return w.header}
+func(w *gpWriter)Write(p []byte)(int,error){if w.code==0{w.code=200};return len(p),nil}
+func(w *gpWriter)WriteHeader(code int){if code<100||code>999{panic("invalid HTTP status")};if w.code==0&&(code>=200||code==101){w.code=code}}
+func TestGoProofReach(t *testing.T){
+ var cases []struct{Function,Method,Target,Body string}
+ if err:=json.Unmarshal([]byte(%q),&cases);err!=nil{t.Fatal(err)}
+ out:=make([]struct{Code int;Panic string},len(cases))
+ called:=false
+ gpProfile(t,func(resolve func(string)gphttp.Handler,auth string){
+  if called{t.Fatal("profile called twice")};called=true
+  for i,c:=range cases{
+   h:=resolve(c.Function)
+   r,err:=gphttp.NewRequest(c.Method,c.Target,strings.NewReader(c.Body));if err!=nil{t.Fatal(err)}
+   r.RequestURI=c.Target;r.RemoteAddr="192.0.2.1:1234"
+   r.Header.Set("Content-Type","application/json")
+   if auth!=""{r.Header.Set("Authorization",auth)}
+   w:=&gpWriter{header:make(gphttp.Header)}
+   tag:=fmt.Sprintf("%%s%%d",%q,i)
+   println(tag+"-start")
+   func(){
+    defer func(){if x:=recover();x!=nil{
+     msg:=fmt.Sprint(x)
+     var pcs [32]uintptr
+     frames:=runtime.CallersFrames(pcs[:runtime.Callers(2,pcs[:])])
+     for{
+      f,more:=frames.Next()
+      if f.File!=""&&!strings.HasPrefix(f.Function,"runtime."){
+       msg+=fmt.Sprintf(" at %%s:%%d",filepath.Base(f.File),f.Line);break
+      }
+      if !more{break}
+     }
+     out[i].Panic=msg
+    }}()
+    h.ServeHTTP(w,r)
+   }()
+   println(tag+"-finish")
+   if w.code==0&&out[i].Panic==""{w.code=200}
+   out[i].Code=w.code
+  }
+ })
+ if !called{t.Fatal("profile did not dispatch")}
+ data,err:=json.Marshal(out);if err!=nil{t.Fatal(err)}
+ if err=os.WriteFile(%q,data,0600);err!=nil{t.Fatal(err)}
+}

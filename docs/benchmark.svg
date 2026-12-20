@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="140" viewBox="0 0 900 140" role="img" aria-labelledby="title">
+  <title id="title">500 contracts · 220 verified · 220 violations detected · 60 unknown</title>
+  <rect width="900" height="140" rx="14" fill="#101d2f"/>
+  <g font-family="ui-monospace, monospace" font-size="16" fill="#e1eaf4">
+    <text x="30" y="34" font-weight="bold">GoProof Benchmark</text>
+    <text x="870" y="34" text-anchor="end">n = 500</text>
+    <path d="M30 55h369.6" stroke="#45d4af" stroke-width="16"/>
+    <path d="M399.6 55h369.6" stroke="#ff976f" stroke-width="16"/>
+    <path d="M769.2 55H870" stroke="#93a6c2" stroke-width="16"/>
+    <g font-size="20" font-weight="bold">
+      <text x="30" y="100" fill="#45d4af">220 VERIFIED</text>
+      <text x="399" y="100" fill="#ff976f">220 FAILED</text>
+      <text x="870" y="100" fill="#c0cee3" text-anchor="end">60 UNKNOWN</text>
+    </g>
+    <text x="30" y="124">44%</text><text x="399" y="124">44%</text><text x="870" y="124" text-anchor="end">12%</text>
+  </g>
+</svg>
