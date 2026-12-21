@@ -1,53 +1,70 @@
 # GoProof Verify
 
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)　|　[Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
+**GoProof checks Go contracts with Z3 and shows inputs that break them.**
 
-**Catch new counterexamples in Go pull requests.** Start with the code you have. Add contracts to critical functions when you need stronger guarantees.
+![GoProof finds division by zero for b = 0](docs/scan.svg)
 
-`v0.2.0-beta.7`　·　Go 1.26+　·　Linux / macOS / Windows　·　Z3
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.2.0-beta.8) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
 
-## First scan
+## Why use it?
 
-Unpack the portable archive for your platform, keep `libexec` beside the executable and add the directory to PATH. From a Go module run
+A test for `Divide(5)` passes. A caller can still send zero. GoProof looks for a counterexample across the inputs allowed by your contract. Start with a scan of existing code and keep CI focused on new failures with a reviewed baseline.
+
+## Quick start
+
+Run in a trusted Go module on Linux x64 with Go 1.26+, curl and tar. The portable archive includes Z3. [Windows, macOS and Linux ARM64](docs/guide.md)
 
 ```sh
+set -eu
+version=0.2.0-beta.8
+pkg=goproof-$version-linux-amd64-portable
+url=https://github.com/Artyis/GoProof/releases/download/v$version
+tools=$(mktemp -d)
+(
+  cd "$tools"
+  curl -fsSLO "$url/$pkg.tar.gz"
+  curl -fsSLO "$url/SHA256SUMS"
+  grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
+  tar -xzf "$pkg.tar.gz"
+)
+export PATH="$tools/$pkg:$PATH"
+goproof doctor
 goproof scan
 ```
 
-GoProof checks explicit contracts, eligible scalar functions and named HTTP handlers. It reports source locations and example inputs without editing your code.
+## Reproduce the failure
+
+Save this as `divide.go` in an empty package inside your module and run `goproof scan .`.
 
 ```go
-// proof:requires b > 0
+package demo
+
 // proof:ensures result <= 100
 func Divide(b int) int { return 100 / b }
 ```
 
-Remove the precondition and the verifier can find `b = 0`. Keep it only if callers enforce it.
+The tool finds `b = 0`. Handle zero in the implementation. If callers already guarantee a positive divisor, document that assumption with `// proof:requires b > 0` above the postcondition and verify again.
 
-## Adopt in CI
+### Introduce CI gradually
+
+Run the first command once on a trusted branch. Review and commit the snapshot. Use the second in CI with the approved file.
 
 ```sh
-# Once on a trusted branch. Review and commit the file.
 goproof scan -write-baseline goproof-baseline.json
-
-# On every pull request, using the reviewed baseline.
-goproof scan -baseline goproof-baseline.json
+goproof scan -baseline goproof-baseline.json -json ./... > scan.json
 ```
 
-```mermaid
-flowchart LR
-  A[Scan] --> B{New FAILED?}
-  B -->|No| C[Pass · 0]
-  B -->|Yes| D[Block · 1]
-  A -->|Invalid run| E[Stop · 2]
-```
+Exit 1 means new FAILED results. Exit 2 means an invalid comparison or run error. Known failures, PARTIAL and UNKNOWN stay visible. [Baseline v2 migration and limits](docs/guide.md)
 
-Known failures, PARTIAL and UNKNOWN stay visible. A passing baseline means no new reported failures. Use `goproof verify ./...` for strict contract checks.
+## Which tool fits?
 
-## Benchmark
+| Tool | Use it for |
+|---|---|
+| [go vet](https://pkg.go.dev/cmd/vet) | Suspicious constructs such as mismatched Printf arguments |
+| [Staticcheck](https://staticcheck.dev/) | Lint rules for bugs, performance and style |
+| [Gobra](https://github.com/viperproject/gobra) | Modular verification of Go programs using Viper |
+| **GoProof** | Explicit contracts, selected unannotated helpers and HTTP handlers, CI baselines |
 
-![220 correct proofs, 220 violations detected, 60 unknown](docs/benchmark.svg)
+![Benchmark of 500 cases](docs/benchmark.svg)
 
-No false VERIFIED or FAILED on this 500-case suite. Production coverage depends on the code and specifications. [Limits, installation and CI examples](docs/guide.md)
-
-Source available under [MIT + NO CLAUDE](LICENSE), with exclusions for Anthropic and related parties.
+These are GoProof regression results. A proof covers only the modeled properties. Keep your Go tests. Source available under [MIT + NO CLAUDE](LICENSE).

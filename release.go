@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const version = "0.2.0-beta.7"
+const version = "0.2.0-beta.8"
 
 type verificationReport struct {
 	Schema   string         `json:"schema"`

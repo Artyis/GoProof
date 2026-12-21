@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -57,7 +58,7 @@ func TestBaselineGate(t *testing.T) {
 		t.Fatal("baseline was changed")
 	}
 	put(t, "op.go", broken)
-	for _, raw := range []string{"{}", string(before) + "[]", strings.Replace(string(before), "v1", "v2", 1)} {
+	for _, raw := range []string{"{}", string(before) + "[]", strings.Replace(string(before), "v2", "v1", 1)} {
 		if err := os.WriteFile("bad.json", []byte(raw), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -75,6 +76,46 @@ func TestBaselineUnresolved(t *testing.T) {
 		}
 		if err := s.gate([]string{"."}, read, write); err != nil || s.ExitCode != 0 || s.Counts["UNKNOWN"] != 1 || s.Counts["PARTIAL"] != 1 {
 			t.Fatal(err, s)
+		}
+	}
+}
+
+func TestBaselineBranchIdentity(t *testing.T) {
+	const before = `package sample
+func Ratio(a,b int,left bool) int {
+ if left {return a/b}
+ return 0
+}`
+	sampleModule(t, before)
+	check := func(expected int, args ...string) {
+		t.Helper()
+		var b bytes.Buffer
+		if code := scanCLI(args, &b, &b); code != expected {
+			t.Fatalf("got %d want %d: %s", code, expected, b.String())
+		}
+	}
+	check(0, "-write-baseline", "base.json")
+	put(t, "sample.go", "// moved\n"+strings.Replace(before, "if left", "\n if left", 1))
+	check(0, "-baseline", "base.json")
+	for _, body := range []string{"if !left {return a/b};return 0", "if left {return 0};return a/b", "if left {return 0}else{return a/b}"} {
+		put(t, "sample.go", before[:strings.Index(before, "if left")]+body+"\n}")
+		check(1, "-baseline", "base.json")
+	}
+}
+
+func TestSemanticContractBaseline(t *testing.T) {
+	sampleModule(t, identity)
+	var buf bytes.Buffer
+	if scanCLI([]string{"-write-baseline", "good.json"}, &buf, &buf) != 0 {
+		t.Fatal(buf.String())
+	}
+	for i, clause := range []string{"ensures 1", "ensures result", "requires x", "ensures true && 1", "ensures missing == 1", "ensures result == false"} {
+		put(t, "sample.go", strings.Replace(identity, "ensures result == x", clause, 1))
+		for _, args := range [][]string{{"-baseline", "good.json"}, {"-write-baseline", fmt.Sprintf("invalid%d.json", i)}} {
+			buf.Reset()
+			if code := scanCLI(args, &buf, &buf); code != 2 {
+				t.Errorf("%s %v returned %d: %s", clause, args, code, buf.String())
+			}
 		}
 	}
 }

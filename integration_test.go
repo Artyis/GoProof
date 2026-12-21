@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -133,6 +134,10 @@ func TestLSP(t *testing.T) {
 	o.mode = "lsp"
 	sampleModule(t, identity)
 	path, _ := filepath.Abs("sample.go")
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
 	uri := (&url.URL{Scheme: "file", Path: path}).String()
 	doc := object{"uri": uri, "text": strings.Replace(identity, "return x", "return 0", 1)}
 	rows := exchange(t, o, object{"id": 1, "method": "initialize"},
@@ -218,5 +223,28 @@ func Count(n int) int {
 	put(t, "sample.go", strings.Replace(src, "count == i", "true", 1))
 	if single(t, o, "UNKNOWN").Function != "contracts" {
 		t.Fatal("unprotected loop")
+	}
+}
+
+func TestWindowsFileURI(t *testing.T) {
+	for uri, want := range map[string]string{
+		"file:///C:/project/file.go":        "C:/project/file.go",
+		"file:///d%3A/project%20files/a.go": "d:/project files/a.go",
+		"file:///work/src/a.go":             "/work/src/a.go",
+		"file:///1:/bad.go":                 "/1:/bad.go",
+	} {
+		u, err := url.Parse(uri)
+		if err != nil || uriPath(u.Path, true) != want || uriPath(u.Path, false) != u.Path {
+			t.Errorf("%s got %s", uri, uriPath(u.Path, true))
+		}
+	}
+}
+func TestLocalFileRejectsLink(t *testing.T) {
+	sampleModule(t, identity)
+	if err := os.Symlink("sample.go", "linked.go"); err != nil {
+		t.Skip(err)
+	}
+	if _, err := localFile("linked.go"); err == nil {
+		t.Fatal("symlink accepted")
 	}
 }

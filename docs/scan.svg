@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="300" viewBox="0 0 920 300" role="img" aria-labelledby="title">
+<title id="title">GoProof scan · demo.Divide · division by zero for b = 0</title>
+<rect width="920" height="300" rx="18" fill="#0c1726"/>
+<path d="M1 48H919" stroke="#29394d"/>
+<g fill="#8095ad"><circle cx="27" cy="24" r="5"/><circle cx="44" cy="24" r="5"/><circle cx="61" cy="24" r="5"/></g>
+<g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="22" fill="#e1eaf4" xml:space="preserve">
+<text x="460" y="31" font-size="16" text-anchor="middle" fill="#a9bed5">demo / divide.go</text>
+<text x="28" y="84"><tspan fill="#50dec2">$ </tspan>goproof scan</text>
+<text x="28" y="119" fill="#a9bed5">GoProof 0.2.0-beta.8 | 1 selected, 0 skipped</text>
+<text x="28" y="149" fill="#dae9fa">VERIFIED 0   FAILED 1   PARTIAL 0   UNKNOWN 0</text>
+<text x="28" y="209" fill="#ff9d87">FAILED  demo.Divide  divide.go:4</text>
+<text x="28" y="239" fill="#dae9fa">  divide.go:4:33 division by zero</text>
+<text x="28" y="269" fill="#62e5c4">  inputs: {"b":"0"}</text>
+</g></svg>

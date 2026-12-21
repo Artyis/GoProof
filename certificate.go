@@ -77,7 +77,7 @@ func generate(problem proof.Problem, key, solver string, timeout time.Duration) 
 	if err != nil {
 		return cert, err
 	}
-	if !bytes.HasPrefix(out, []byte("sat\n")) {
+	if !bytes.HasPrefix(out, []byte("sat\n")) && !bytes.HasPrefix(out, []byte("sat\r\n")) {
 		return cert, fmt.Errorf("certificate search inconclusive")
 	}
 	vals := parseModel(string(out))

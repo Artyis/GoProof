@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-const baselineSchema = "goproof.baseline.v1"
+const baselineSchema = "goproof.baseline.v2"
 
 type baselineEntry struct {
 	Function string `json:"function"`
@@ -56,20 +56,73 @@ func failureKey(f finding, files map[string]*ast.File, fs *token.FileSet) (basel
 				}
 				files[f.File] = file
 			}
-			ast.Inspect(file, func(n ast.Node) bool {
-				if n == nil {
-					return false
+			ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+				expr, ok := n.(ast.Expr)
+				if !ok || fs.Position(n.Pos()).String() != m[1]+":"+m[2]+":"+m[3] {
+					return true
 				}
-				if _, ok := n.(ast.Expr); ok && fs.Position(n.Pos()).String() == m[1]+":"+m[2]+":"+m[3] {
-					site = render(n.(ast.Expr))
-					return false
-				}
-				return true
+				site = branchSite(expr, stack)
+				return false
 			})
 		}
 	}
 	key := strings.Join([]string{filepath.ToSlash(f.File), f.Function, scope, reason, site}, "\x00")
 	return baselineEntry{f.Function, fmt.Sprintf("%x", sha256.Sum256([]byte(key)))}, nil
+}
+
+// Use structural control flow rather than line numbers or a solver witness.
+// A return after an if is distinct from a return in its then/else arm.
+func branchSite(expr ast.Expr, stack []ast.Node) string {
+	parts := []string{render(expr)}
+	child := ast.Node(expr)
+	for i := len(stack) - 1; i >= 0; i-- {
+		switch p := stack[i].(type) {
+		case *ast.IfStmt:
+			arm := "condition"
+			if child == p.Body {
+				arm = "then"
+			} else if child == p.Else {
+				arm = "else"
+			}
+			parts = append(parts, arm, render(p.Cond))
+			if p.Init != nil {
+				parts = append(parts, render(p.Init))
+			}
+		case *ast.SwitchStmt:
+			if p.Tag != nil {
+				parts = append(parts, "switch", render(p.Tag))
+			}
+		case *ast.CaseClause:
+			parts = append(parts, "case")
+			for _, e := range p.List {
+				parts = append(parts, render(e))
+			}
+		case *ast.ForStmt:
+			parts = append(parts, "for")
+			if p.Cond != nil {
+				parts = append(parts, render(p.Cond))
+			}
+		case *ast.RangeStmt:
+			parts = append(parts, "range", render(p.X))
+		case *ast.BinaryExpr:
+			if child == p.Y && (p.Op == token.LAND || p.Op == token.LOR) {
+				parts = append(parts, p.Op.String(), render(p.X))
+			}
+		case *ast.BlockStmt:
+			for _, s := range p.List {
+				if s == child {
+					break
+				}
+				if guard, ok := s.(*ast.IfStmt); ok && len(guard.Body.List) > 0 {
+					if _, ok := guard.Body.List[len(guard.Body.List)-1].(*ast.ReturnStmt); ok {
+						parts = append(parts, "after", render(guard.Cond))
+					}
+				}
+			}
+		}
+		child = stack[i]
+	}
+	return strings.Join(parts, "\x00")
 }
 
 func readBaseline(path string, patterns []string) (map[baselineEntry]bool, error) {
@@ -84,7 +137,7 @@ func readBaseline(path string, patterns []string) (map[baselineEntry]bool, error
 		return nil, err
 	}
 	if dec.Decode(new(any)) != io.EOF || b.Schema != baselineSchema || b.Failures == nil {
-		return nil, fmt.Errorf("invalid baseline format")
+		return nil, fmt.Errorf("invalid baseline format: expected %s, record and review a new baseline", baselineSchema)
 	}
 	if !slices.Equal(b.Patterns, patterns) {
 		return nil, fmt.Errorf("baseline package selection differs: expected %q", b.Patterns)

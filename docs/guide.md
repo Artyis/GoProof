@@ -1,8 +1,8 @@
 [English](guide.md) · [Русский](guide.ru.md) · [简体中文](guide.zh-CN.md) · [GoProof](../README.md)
 
-# GoProof Verify · Beta 7
+# GoProof Verify · Beta 8
 
-This release adds a CI baseline, a JSON comparison and portable builds for five targets. It keeps strict verification unchanged.
+Baseline v2 includes branch context in fingerprints for located expressions. Regenerate v1 files on a trusted commit with a fresh file name, review the changes and replace the old snapshot. Invalid contract predicates block baseline comparison and recording with exit 2.
 
 ## Install
 

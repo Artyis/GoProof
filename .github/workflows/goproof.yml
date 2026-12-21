@@ -1,5 +1,11 @@
 name: GoProof
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - .github/release.md
+      - .github/workflows/release.yml
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -65,3 +71,8 @@ jobs:
           root, = pathlib.Path("unpacked").iterdir()
           subprocess.run([sys.executable, "ci/smoke.py", root], check=True)
           PY
+      - name: Check platform regressions
+        shell: bash
+        run: |
+          export PATH="$(pwd)/$(echo unpacked/*/libexec):$PATH"
+          go test -timeout 8m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools|TestLocalFileRejectsLink|TestWindowsFileURI|TestSemanticContractBaseline|TestBaselineBranchIdentity)$' .

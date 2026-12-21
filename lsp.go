@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode/utf16"
 
@@ -67,6 +68,13 @@ func (s *server) hover(raw json.RawMessage) any {
 func (s *server) publish(uri string, diags []object) error {
 	return s.send(object{"method": "textDocument/publishDiagnostics", "params": object{"uri": uri, "diagnostics": diags}})
 }
+func uriPath(path string, windows bool) string {
+	if windows && len(path) >= 4 && path[0] == '/' && path[2] == ':' && path[3] == '/' &&
+		(path[1] >= 'a' && path[1] <= 'z' || path[1] >= 'A' && path[1] <= 'Z') {
+		return path[1:]
+	}
+	return path
+}
 func (s *server) notify(req request) error {
 	var d documentParams
 	if json.Unmarshal(req.Params, &d) != nil {
@@ -74,14 +82,14 @@ func (s *server) notify(req request) error {
 	}
 	uri := d.TextDocument.URI
 	u, err := url.Parse(uri)
-	if err != nil || u.Scheme != "file" || u.Host != "" {
+	if err != nil || u.Scheme != "file" || u.Host != "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.Fragment != "" {
 		return nil
 	}
 	root, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	rel, err := filepath.Rel(root, filepath.FromSlash(u.Path))
+	rel, err := filepath.Rel(root, filepath.FromSlash(uriPath(u.Path, runtime.GOOS == "windows")))
 	if err != nil {
 		return nil
 	}

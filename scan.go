@@ -62,6 +62,7 @@ func summarizeScan(rows []result, skipped int) scanReport {
 				f.File = rel
 			}
 		}
+		f.File = filepath.ToSlash(f.File)
 		s.Results = append(s.Results, f)
 	}
 	return s
@@ -118,7 +119,11 @@ func (s scanReport) print(w io.Writer, patterns []string) {
 			}
 			fmt.Fprintln(w)
 			if r.Reason != "" {
-				fmt.Fprintln(w, " ", r.Reason)
+				reason := r.Reason
+				if r.location != nil && strings.HasPrefix(reason, r.location.path+":") {
+					reason = r.File + strings.TrimPrefix(reason, r.location.path)
+				}
+				fmt.Fprintln(w, " ", reason)
 			}
 			if len(r.Inputs) > 0 {
 				b, _ := json.Marshal(r.Inputs)

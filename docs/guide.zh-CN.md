@@ -1,8 +1,8 @@
 [English](guide.md) · [Русский](guide.ru.md) · [简体中文](guide.zh-CN.md) · [GoProof](../README.zh-CN.md)
 
-# GoProof Verify · Beta 7
+# GoProof Verify · Beta 8
 
-本次发布增加了 CI 基线、JSON 对比结果和五种平台的便携版。严格验证模式保持不变。
+基线 v2 的指纹会记录可定位表达式所在的分支。请在可信提交上用新文件名重新生成基线，审核差异后替换 v1 文件。契约谓词无效时，生成和比较都会返回退出码 2。
 
 ## 安装
 
