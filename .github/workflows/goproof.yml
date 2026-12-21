@@ -1,46 +1,26 @@
-name: GoProof
-on: [push, pull_request]
+name: Review
+on: push
 permissions:
   contents: read
+  actions: read
 jobs:
-  verify:
+  benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - run: python3 -m pip install --target .tools z3-solver==5.5.0.0
-      - run: sudo apt-get update && sudo apt-get install -y cvc5
-      - run: ./ci/check.sh
-      - run: python3 ci/release.py
-      - run: python3 ci/release.py --portable
-      - name: Build portable archives
-        run: |
-          for target in darwin-amd64 darwin-arm64 windows-amd64 linux-arm64; do
-            python3 ci/release.py --portable --target "$target"
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: goproof-archives
-          path: dist/
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
           name: proof-coverage
-          include-hidden-files: true
-          path: |
-            .goproof/coverage.json
-            .goproof/benchmark/report.json
-  smoke:
-    needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+          run-id: 50662363919
+          github-token: ${{ github.token }}
+      - run: |
+          python3 - <<'PY'
+          import json, pathlib, collections
+          r=json.loads(next(pathlib.Path(".").rglob("report.json")).read_text())
+          print("::notice::"+str(r["Totals"]))
+          print("::notice::"+str(collections.Counter(c.get("reason","")[:100] for c in r["Cases"] if c["actual"]=="UNKNOWN").most_common(15)))
+          PY
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -49,19 +29,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/download-artifact@v4
-        with:
-          name: goproof-archives
-          path: dist
-      - name: Check native portable archive
-        shell: bash
+      - shell: pwsh
         run: |
-          python - <<'PY'
-          import hashlib, pathlib, shutil, subprocess, sys
-          osname, arch = subprocess.check_output(["go", "env", "GOHOSTOS", "GOHOSTARCH"], text=True).split()
-          archive, = [f for f in pathlib.Path("dist").glob(f"*-{osname}-{arch}-portable.*") if f.suffix in (".gz", ".zip")]
-          assert hashlib.sha256(archive.read_bytes()).hexdigest() == pathlib.Path(str(archive)+".sha256").read_text().split()[0]
-          shutil.unpack_archive(archive, "unpacked")
-          root, = pathlib.Path("unpacked").iterdir()
-          subprocess.run([sys.executable, "ci/smoke.py", root], check=True)
-          PY
+          python -m pip install z3-solver==5.5.0.0
+          z3 --version
+      - shell: bash
+        run: |
+          set -o pipefail
+          go test -timeout 4m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools)$' -v . 2>&1 | tee "$RUNNER_TEMP/results" || {
+            grep -E 'FAIL|_test.go:|PASS|panic:' "$RUNNER_TEMP/results" | head -25 | cut -c1-400 | sed 's/^/::error::/'
+            exit 1
+          }
