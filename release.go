@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const version = "0.2.0-beta.8"
+const version = "0.3.0"
 
 type verificationReport struct {
 	Schema   string         `json:"schema"`
@@ -49,6 +49,8 @@ const usage = `GoProof ` + version + ` — verify Go contracts
   goproof scan -write-baseline baseline.json  record existing failures
   goproof scan -baseline baseline.json        gate new failures in CI
   goproof scan -json ./api         export findings for one package
+  goproof scan -generate-tests .   write supported regression tests without running them
+  goproof scan -sarif scan.sarif . export diagnostics for code scanning
   goproof doctor                   check Go and Z3
   goproof verify ./...             verify annotated functions
   goproof verify -http -report .   check HTTP handlers, with JSON totals

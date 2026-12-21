@@ -1,14 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="300" viewBox="0 0 920 300" role="img" aria-labelledby="title">
-<title id="title">GoProof scan · demo.Divide · division by zero for b = 0</title>
-<rect width="920" height="300" rx="18" fill="#0c1726"/>
-<path d="M1 48H919" stroke="#29394d"/>
-<g fill="#8095ad"><circle cx="27" cy="24" r="5"/><circle cx="44" cy="24" r="5"/><circle cx="61" cy="24" r="5"/></g>
-<g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="22" fill="#e1eaf4" xml:space="preserve">
-<text x="460" y="31" font-size="16" text-anchor="middle" fill="#a9bed5">demo / divide.go</text>
-<text x="28" y="84"><tspan fill="#50dec2">$ </tspan>goproof scan</text>
-<text x="28" y="119" fill="#a9bed5">GoProof 0.2.0-beta.8 | 1 selected, 0 skipped</text>
-<text x="28" y="149" fill="#dae9fa">VERIFIED 0   FAILED 1   PARTIAL 0   UNKNOWN 0</text>
-<text x="28" y="209" fill="#ff9d87">FAILED  demo.Divide  divide.go:4</text>
-<text x="28" y="239" fill="#dae9fa">  divide.go:4:33 division by zero</text>
-<text x="28" y="269" fill="#62e5c4">  inputs: {"b":"0"}</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="340" viewBox="0 0 920 340" role="img" aria-labelledby="title">
+<title id="title">GoProof detects an int64 overflow without annotations. After a bounds check, safety is verified.</title>
+<style>
+@media (prefers-reduced-motion:no-preference) {
+ .marker {animation: pulse 2s ease-in-out infinite}
+ .after {animation: show 6s ease-out infinite}
+ @keyframes pulse {50%{opacity:.55}}
+ @keyframes show {0%,30%{opacity:.15}45%,100%{opacity:1}}
+}
+</style>
+<rect width="920" height="340" rx="18" fill="#0c1726"/>
+<path d="M1 52H919M28 257H892" stroke="#29394d"/>
+<g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-size="21" fill="#e1eaf4" xml:space="preserve">
+<path d="M32 25l9 9 15-17M21 25l9 9" stroke="#50dec2" stroke-width="4" fill="none"/>
+<text x="74" y="33" font-weight="bold">GoProof</text>
+<text x="892" y="33" text-anchor="end" font-size="17" fill="#a9bed5">range.go   /   no annotations</text>
+<text x="28" y="88"><tspan fill="#50dec2">$ </tspan>goproof scan .</text>
+<text x="28" y="127" fill="#ff9d87">FAILED  demo.InRange  <tspan fill="#ced9ee">overflow int64</tspan></text>
+<text x="28" y="169">3 | return offset &gt;= 0 &amp;&amp; size &gt;= 0 &amp;&amp; <tspan class="marker" fill="#ffb18e" font-weight="bold">offset + size</tspan> &lt;= total</text>
+<text x="28" y="222" fill="#a9bed5" font-size="19">inputs: {"offset":"1","size":"9223372036854775807","total":"0"}</text>
+<text x="28" y="306" class="after" fill="#50dec2">VERIFIED  <tspan fill="#e1eaf4">after checking offset &lt;= total &amp;&amp; size &lt;= total - offset</tspan></text>
 </g></svg>

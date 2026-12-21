@@ -125,6 +125,9 @@ func (s scanReport) print(w io.Writer, patterns []string) {
 				}
 				fmt.Fprintln(w, " ", reason)
 			}
+			if r.Status == "FAILED" {
+				r.excerpt(w)
+			}
 			if len(r.Inputs) > 0 {
 				b, _ := json.Marshal(r.Inputs)
 				fmt.Fprintln(w, "  inputs:", string(b))
@@ -161,6 +164,8 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 	}
 	readPath := fs.String("baseline", "", "compare with a reviewed baseline, fail only on new FAILED findings or errors")
 	writePath := fs.String("write-baseline", "", "record existing FAILED findings in a new file")
+	sarifPath := fs.String("sarif", "", "create a new SARIF 2.1.0 report")
+	generate := fs.Bool("generate-tests", false, "write regression tests for supported scalar counterexamples")
 	jsonMode := fs.Bool("json", false, "emit all results with file names and line numbers")
 	z3 := fs.String("z3", defaultZ3(), "Z3 executable")
 	jobs := fs.Int("j", min(4, runtime.GOMAXPROCS(0)), "parallel workers")
@@ -172,16 +177,20 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 	}
 	emptyPath := false
 	fs.Visit(func(f *flag.Flag) {
-		if (f.Name == "baseline" || f.Name == "write-baseline") && strings.TrimSpace(f.Value.String()) == "" {
+		if (f.Name == "baseline" || f.Name == "write-baseline" || f.Name == "sarif") && strings.TrimSpace(f.Value.String()) == "" {
 			emptyPath = true
 		}
 	})
 	if emptyPath {
-		fmt.Fprintln(stderr, "baseline file path is required")
+		fmt.Fprintln(stderr, "output or baseline file path is required")
 		return 2
 	}
 	if *readPath != "" && *writePath != "" {
 		fmt.Fprintln(stderr, "-baseline and -write-baseline are mutually exclusive")
+		return 2
+	}
+	if *generate && *writePath != "" {
+		fmt.Fprintln(stderr, "record baseline separately from test generation")
 		return 2
 	}
 	if *jobs < 1 {
@@ -212,6 +221,9 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 		rows = []result{{Function: "environment", Status: "UNKNOWN", Reason: problem}}
 	} else {
 		o := options{mode: "verify", solver: *z3, timeout: 5 * time.Second, jobs: *jobs, auto: true, http: true, unroll: 16, skipped: &skipped}
+		if terminal(stderr) && !*jsonMode {
+			fmt.Fprintln(stderr, "Scanning", packageArgs(patterns), "…")
+		}
 		rows = o.scan(patterns)
 	}
 	s := summarizeScan(rows, skipped)
@@ -220,6 +232,24 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 			s.Error = err.Error()
 			s.ExitCode = 2
 			fmt.Fprintln(stderr, "baseline:", err)
+		}
+	}
+	if *generate && s.Error == "" && *writePath == "" {
+		if err := s.generateTests(stderr); err != nil {
+			s.Error = err.Error()
+			s.ExitCode = 2
+			fmt.Fprintln(stderr, err)
+		}
+	}
+	if *sarifPath != "" {
+		data, err := json.MarshalIndent(s.sarif(), "", "  ")
+		if err == nil {
+			err = createReport(*sarifPath, append(data, '\n'))
+		}
+		if err != nil {
+			s.Error = err.Error()
+			s.ExitCode = 2
+			fmt.Fprintln(stderr, "sarif:", err)
 		}
 	}
 	if *jsonMode {

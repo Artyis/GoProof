@@ -41,6 +41,13 @@ func Sum(a, b int) int { return a - b }
         scan = json.loads(run("scan", "-json", expected=1))
         assert scan["schema"] == "goproof.scan.v1" and scan["results"][0]["inputs"]["b"] == "0"
         assert set(demo.rglob("*")) == files and source.read_bytes() == raw
+        sarif = Path(tmp) / "report.sarif"
+        run("scan", "-sarif", str(sarif), "-generate-tests", expected=1)
+        result, = json.loads(sarif.read_text())["runs"][0]["results"]
+        assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 2
+        test, = demo.glob("goproof_*_test.go")
+        assert "TestGoProof_Divide" in test.read_text()
+        test.unlink()
         baseline = Path(tmp) / "baseline.json"
         run("scan", "-write-baseline", str(baseline))
         assert json.loads(run("scan", "-baseline", str(baseline), "-json"))["baseline"]["known"] == 1

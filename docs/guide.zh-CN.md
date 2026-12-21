@@ -1,8 +1,66 @@
 [English](guide.md) · [Русский](guide.ru.md) · [简体中文](guide.zh-CN.md) · [GoProof](../README.zh-CN.md)
 
-# GoProof Verify · Beta 8
+# GoProof Verify · 0.3.0
 
 基线 v2 的指纹会记录可定位表达式所在的分支。请在可信提交上用新文件名重新生成基线，审核差异后替换 v1 文件。契约谓词无效时，生成和比较都会返回退出码 2。
+
+## Windows · Homebrew · Docker
+
+Linux 和 macOS 安装脚本默认使用 `~/.local`。Windows x64 需要 Visual C++ 运行库。请在可信环境中运行 PowerShell。
+
+```powershell
+irm https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.ps1 | iex
+goproof scan .
+```
+
+```sh
+brew tap artyis/goproof https://github.com/Artyis/GoProof.git
+brew install artyis/goproof/goproof
+```
+
+```sh
+docker build -t goproof:0.3.0 https://github.com/Artyis/GoProof.git#v0.3.0
+docker run --rm -v "$PWD:/src:ro" goproof:0.3.0 scan .
+```
+
+## 回归测试
+
+运行前请检查生成的文件。仅支持具有完整整数或布尔输入的本地函数，涵盖部分算术 panic 及未命名返回值与常量的简单比较。仅凭溢出无法推断正确返回值。已有文件不会被覆盖。
+
+```sh
+goproof scan -generate-tests .
+go test -run '^TestGoProof_' .
+```
+
+## GitHub Actions · SARIF
+
+请使用 Linux 运行器、Go 1.26+ 和 checkout。默认采用严格模式。仅拦截新问题时，请同时指定 `fail-on: new` 和来自基础分支的可信基线。不要向不可信代码提供可写令牌。SARIF 排除已知问题和 VERIFIED。请使用新文件路径。
+
+```yaml
+name: GoProof
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: Artyis/GoProof@v0.3.0
+        id: proof
+        with:
+          packages: ./...
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.proof.outputs.sarif != ''
+        with:
+          name: goproof-sarif
+          path: ${{ steps.proof.outputs.sarif }}
+```
 
 ## 安装
 

@@ -1,4 +1,4 @@
-name: Publish GoProof beta
+name: Publish GoProof
 on:
   push:
     branches: [main]
@@ -9,7 +9,7 @@ permissions:
   contents: read
   actions: read
 
-concurrency: goproof-beta-release
+concurrency: goproof-release
 
 jobs:
   publish:
@@ -24,13 +24,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Publish tested archives for the existing beta tag
+      - name: Publish tested archives for the existing tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           version=$(awk '$1=="const" && $2=="version" {gsub(/"/,"",$4); print $4}' release.go)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version"
           sha=$(git rev-parse --verify "refs/tags/$tag^{commit}")
           git merge-base --is-ancestor "$sha" HEAD
@@ -47,5 +47,43 @@ jobs:
           archives=(goproof-"$version"-*.tar.gz goproof-"$version"-*.zip)
           test "${#archives[@]}" -eq 7
           sha256sum "${archives[@]}" > SHA256SUMS
-          gh release create "$tag" --verify-tag --draft --prerelease --title "GoProof Verify $tag" --notes-file ../.github/release.md "${archives[@]}" SHA256SUMS
-          gh release edit "$tag" --draft=false --prerelease
+          gh release create "$tag" --verify-tag --draft --title "GoProof $tag — Developer Experience" --notes-file ../.github/release.md "${archives[@]}" SHA256SUMS
+          gh release edit "$tag" --draft=false --latest
+  install:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          . ./install.ps1
+          goproof scan ./examples
+      - if: runner.os == 'macOS'
+        run: |
+          sh install.sh
+          "$HOME/.local/bin/goproof" scan ./examples
+          brew tap artyis/goproof https://github.com/Artyis/GoProof.git
+          brew install artyis/goproof/goproof
+          brew test artyis/goproof/goproof
+      - if: runner.os == 'Linux'
+        uses: ./
+        id: proof
+        with:
+          packages: ./examples
+      - if: runner.os == 'Linux'
+        env:
+          REPORT: ${{ steps.proof.outputs.sarif }}
+        run: |
+          jq -e '.version=="2.1.0" and (.runs[0].results | length)==0' "$REPORT"
+          docker build -t goproof:local .
+          docker run --rm -v "$PWD:/src:ro" goproof:local scan ./examples

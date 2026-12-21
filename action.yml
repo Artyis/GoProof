@@ -1,0 +1,30 @@
+name: GoProof Verify
+description: Find Go counterexamples and annotate source lines on Linux runners
+inputs:
+  packages:
+    description: Space-separated Go package patterns
+    default: ./...
+  baseline:
+    description: Reviewed baseline file required for fail-on new
+    default: ''
+  fail-on:
+    description: strict for all inconclusive or failing results, new for baseline comparison
+    default: strict
+outputs:
+  sarif:
+    description: Absolute path to a SARIF 2.1.0 report
+    value: ${{ steps.scan.outputs.sarif }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        BASELINE: ${{ inputs.baseline }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        set -euo pipefail
+        export GOPROOF_PREFIX="$(mktemp -d "$RUNNER_TEMP/goproof.XXXXXXXX")"
+        sh "$GITHUB_ACTION_PATH/install.sh"
+        python3 -I "$GITHUB_ACTION_PATH/ci/annotate.py" "$GOPROOF_PREFIX/bin/goproof"

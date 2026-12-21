@@ -1,8 +1,66 @@
 [English](guide.md) · [Русский](guide.ru.md) · [简体中文](guide.zh-CN.md) · [GoProof](../README.md)
 
-# GoProof Verify · Beta 8
+# GoProof Verify · 0.3.0
 
 Baseline v2 includes branch context in fingerprints for located expressions. Regenerate v1 files on a trusted commit with a fresh file name, review the changes and replace the old snapshot. Invalid contract predicates block baseline comparison and recording with exit 2.
+
+## Windows · Homebrew · Docker
+
+The shell installer uses `~/.local` by default. Windows x64 requires the Visual C++ runtime. Run PowerShell in a trusted environment.
+
+```powershell
+irm https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.ps1 | iex
+goproof scan .
+```
+
+```sh
+brew tap artyis/goproof https://github.com/Artyis/GoProof.git
+brew install artyis/goproof/goproof
+```
+
+```sh
+docker build -t goproof:0.3.0 https://github.com/Artyis/GoProof.git#v0.3.0
+docker run --rm -v "$PWD:/src:ro" goproof:0.3.0 scan .
+```
+
+## Regression tests
+
+Review the generated files before running them. Only local scalar functions with complete integer or Boolean inputs are supported for selected arithmetic panics and simple comparisons of an unnamed result with a constant. Overflow alone does not specify the expected return value. Existing files are preserved.
+
+```sh
+goproof scan -generate-tests .
+go test -run '^TestGoProof_' .
+```
+
+## GitHub Actions · SARIF
+
+Use a Linux runner with Go 1.26+ and checkout. Strict mode is the default. For new failures only, supply both `fail-on: new` and a trusted baseline from the base branch. Never give untrusted code write tokens. SARIF omits known findings and VERIFIED. Use a fresh output path.
+
+```yaml
+name: GoProof
+on: [pull_request]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: Artyis/GoProof@v0.3.0
+        id: proof
+        with:
+          packages: ./...
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.proof.outputs.sarif != ''
+        with:
+          name: goproof-sarif
+          path: ${{ steps.proof.outputs.sarif }}
+```
 
 ## Install
 

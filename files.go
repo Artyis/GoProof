@@ -37,3 +37,19 @@ func writeJSON(path string, data any) error {
 	}
 	return writeAtomic(path, append(b, '\n'), 0600)
 }
+
+// Outputs next to user code must never replace a file or follow a final symlink.
+func createReport(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(path)
+	}
+	return err
+}

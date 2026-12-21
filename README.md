@@ -1,49 +1,53 @@
-# GoProof Verify
+# GoProof
 
-**GoProof checks Go contracts with Z3 and shows inputs that break them.**
+**Find panics, integer overflows and broken contracts in Go. See the inputs that trigger them.**
 
-![GoProof finds division by zero for b = 0](docs/scan.svg)
+[![CI](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml/badge.svg?branch=main)](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml) [![Release](https://img.shields.io/github/v/release/Artyis/GoProof)](https://github.com/Artyis/GoProof/releases/latest) ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-007d9c)
 
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.2.0-beta.8) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
+![GoProof · InRange · int64 overflow](docs/scan.svg)
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
 
 ## Why use it?
 
-A test for `Divide(5)` passes. A caller can still send zero. GoProof looks for a counterexample across the inputs allowed by your contract. Start with a scan of existing code and keep CI focused on new failures with a reviewed baseline.
+Would your range check accept a huge read from an empty file? A signed addition can wrap and pass the check. GoProof uses Z3 to find cases like this in supported functions, even without annotations. It runs locally and adds no production runtime code.
 
 ## Quick start
 
-Run in a trusted Go module on Linux x64 with Go 1.26+, curl and tar. The portable archive includes Z3. [Windows, macOS and Linux ARM64](docs/guide.md)
+Linux and macOS with Go 1.26+, curl and tar. The installer checks the portable archive and includes Z3. Run in a trusted Go module.
 
 ```sh
-set -eu
-version=0.2.0-beta.8
-pkg=goproof-$version-linux-amd64-portable
-url=https://github.com/Artyis/GoProof/releases/download/v$version
-tools=$(mktemp -d)
-(
-  cd "$tools"
-  curl -fsSLO "$url/$pkg.tar.gz"
-  curl -fsSLO "$url/SHA256SUMS"
-  grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
-  tar -xzf "$pkg.tar.gz"
-)
-export PATH="$tools/$pkg:$PATH"
-goproof doctor
-goproof scan
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+goproof scan .
 ```
 
-## Reproduce the failure
+Start with one package. Use `goproof scan ./...` for the whole module. Exit 1 indicates a failure, 2 an incomplete scan or error.
 
-Save this as `divide.go` in an empty package inside your module and run `goproof scan .`.
+[Windows · Homebrew · Docker · GitHub Actions · SARIF](docs/guide.md)
+
+## Reproduce the failure
 
 ```go
 package demo
 
-// proof:ensures result <= 100
-func Divide(b int) int { return 100 / b }
+func InRange(offset, size, total int64) bool {
+    return offset >= 0 && size >= 0 && offset + size <= total
+}
 ```
 
-The tool finds `b = 0`. Handle zero in the implementation. If callers already guarantee a positive divisor, document that assumption with `// proof:requires b > 0` above the postcondition and verify again.
+With `offset=1`, `size=9223372036854775807` and `total=0`, the sum wraps to a negative number. Keep both nonnegative checks and replace the last comparison with
+
+```go
+offset <= total && size <= total - offset
+```
+
+Run `goproof scan .` again. `VERIFIED [safety]` covers the modeled safety checks only. Add `// proof:ensures` for business rules.
+
+```sh
+goproof scan -generate-tests .  # supported counterexamples only
+goproof scan -sarif scan.sarif .
+```
 
 ### Introduce CI gradually
 
@@ -64,6 +68,8 @@ Exit 1 means new FAILED results. Exit 2 means an invalid comparison or run error
 | [Staticcheck](https://staticcheck.dev/) | Lint rules for bugs, performance and style |
 | [Gobra](https://github.com/viperproject/gobra) | Modular verification of Go programs using Viper |
 | **GoProof** | Explicit contracts, selected unannotated helpers and HTTP handlers, CI baselines |
+
+500 regression cases with known answers. 220 valid contracts proved, 220 violations detected, 60 inconclusive. No incorrect verdicts on this suite.
 
 ![Benchmark of 500 cases](docs/benchmark.svg)
 

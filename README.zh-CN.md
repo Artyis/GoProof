@@ -1,49 +1,53 @@
-# GoProof Verify
+# GoProof
 
-**GoProof 使用 Z3 验证 Go 契约，并给出违反契约的输入。**
+**GoProof 检测 Go 代码中的 panic、整数溢出和契约违规，并给出触发问题的输入。**
 
-![GoProof 找到 b = 0 时的除零错误](docs/scan.svg)
+[![CI](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml/badge.svg?branch=main)](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml) [![Release](https://img.shields.io/github/v/release/Artyis/GoProof)](https://github.com/Artyis/GoProof/releases/latest) ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-007d9c)
 
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [下载](https://github.com/Artyis/GoProof/releases/tag/v0.2.0-beta.8) · [使用指南](docs/guide.zh-CN.md) · [MITNC-1.0](LICENSE)
+![GoProof · InRange · int64 overflow](docs/scan.svg)
+
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [下载](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [使用指南](docs/guide.zh-CN.md) · [MITNC-1.0](LICENSE)
 
 ## 为什么使用 GoProof
 
-`Divide(5)` 的测试可以通过，但调用方仍可能传入零。GoProof 在契约允许的输入范围内寻找反例。先扫描现有项目，再把已知问题保存为基线，让 CI 专注于新增违规。
+空文件能通过超大范围的读取检查吗？当偏移量与长度相加发生溢出时，检查可能意外通过。GoProof 使用 Z3 在支持的函数中查找此类输入，无需预先编写契约。分析在本地运行，不增加生产运行时开销。
 
 ## 快速开始
 
-在可信的 Go 模块中运行以下命令。适用于 Linux x64，需要 Go 1.26+、curl 和 tar。便携版已包含 Z3。[Windows、macOS 和 Linux ARM64 安装指南](docs/guide.zh-CN.md)
+适用于装有 Go 1.26+、curl 和 tar 的 Linux 或 macOS。安装脚本校验内含 Z3 的压缩包。请在可信的 Go 模块中运行。
 
 ```sh
-set -eu
-version=0.2.0-beta.8
-pkg=goproof-$version-linux-amd64-portable
-url=https://github.com/Artyis/GoProof/releases/download/v$version
-tools=$(mktemp -d)
-(
-  cd "$tools"
-  curl -fsSLO "$url/$pkg.tar.gz"
-  curl -fsSLO "$url/SHA256SUMS"
-  grep -F "  $pkg.tar.gz" SHA256SUMS | sha256sum -c -
-  tar -xzf "$pkg.tar.gz"
-)
-export PATH="$tools/$pkg:$PATH"
-goproof doctor
-goproof scan
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+goproof scan .
 ```
 
-## 复现错误
+建议先扫描一个包。使用 `goproof scan ./...` 检查整个模块。退出码 1 表示发现违规，2 表示检查不完整或运行出错。
 
-在模块内新建空目录，将以下代码保存为 `divide.go`，然后在该目录执行 `goproof scan .`。
+[Windows · Homebrew · Docker · GitHub Actions · SARIF](docs/guide.zh-CN.md)
+
+## 复现错误
 
 ```go
 package demo
 
-// proof:ensures result <= 100
-func Divide(b int) int { return 100 / b }
+func InRange(offset, size, total int64) bool {
+    return offset >= 0 && size >= 0 && offset + size <= total
+}
 ```
 
-GoProof 会找到 `b = 0`。请在实现中处理除数为零的情况。若调用方已保证除数为正，可在后置条件之前添加 `// proof:requires b > 0`，然后再次验证。
+当 `offset=1`、`size=9223372036854775807`、`total=0` 时，和溢出为负数。保留前两个非负检查，将最后的比较替换为
+
+```go
+offset <= total && size <= total - offset
+```
+
+再次运行 `goproof scan .`。`VERIFIED [safety]` 仅涵盖已建模的安全属性。业务规则可通过 `// proof:ensures` 声明。
+
+```sh
+goproof scan -generate-tests .  # 仅支持部分反例
+goproof scan -sarif scan.sarif .
+```
 
 ### 逐步接入 CI
 
@@ -64,6 +68,8 @@ goproof scan -baseline goproof-baseline.json -json ./... > scan.json
 | [Staticcheck](https://staticcheck.dev/) | 检查常见错误、性能和代码风格问题 |
 | [Gobra](https://github.com/viperproject/gobra) | 基于 Viper 对 Go 程序进行模块化验证 |
 | **GoProof** | 检查显式契约、受支持的无注解函数和 HTTP 处理函数，并通过 CI 基线跟踪新增问题 |
+
+500 个已知答案的回归用例中，证明了 220 个有效契约，发现 220 处违规，60 个无法判定。该测试集上没有错误判定。
 
 ![GoProof 在 500 道基准测试题上的结果](docs/benchmark.svg)
 
