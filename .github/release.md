@@ -1,26 +1,28 @@
-## GoProof Verify · Beta 8
+## GoProof v0.3.0 — Developer Experience
 
-[English](https://github.com/Artyis/GoProof/blob/v0.2.0-beta.8/docs/guide.md) · [Русский](https://github.com/Artyis/GoProof/blob/v0.2.0-beta.8/docs/guide.ru.md) · [简体中文](https://github.com/Artyis/GoProof/blob/v0.2.0-beta.8/docs/guide.zh-CN.md)
+[English](https://github.com/Artyis/GoProof/blob/v0.3.0/docs/guide.md) · [Русский](https://github.com/Artyis/GoProof/blob/v0.3.0/docs/guide.ru.md) · [简体中文](https://github.com/Artyis/GoProof/blob/v0.3.0/docs/guide.zh-CN.md)
 
-**Baseline v2** · Recreate your baseline from a trusted commit. Branch changes, malformed predicates, Windows file URIs, scan paths, MCP checks and solver line endings are covered by this update.
-
-**English** · Adopt GoProof in existing projects with a reviewed CI baseline. Known findings remain visible. New FAILED results block the build. An invalid run still returns exit code 2.
-
-**Русский** · Пересоздайте baseline v2 на доверенном коммите. Исправлены распознавание веток, проверка контрактов и работа в Windows. Запишите известные находки в baseline. CI покажет их в отчёте и остановит сборку при новых FAILED. Ошибки запуска возвращают код 2.
-
-**简体中文** · 请在可信提交上重新生成 v2 基线。此版本修复了分支识别、契约检查和 Windows 兼容性问题。 在现有项目中记录并审核基线。报告保留已知问题，新增 FAILED 会阻止构建。运行错误仍返回退出码 2。
+Start with an existing Go package. No annotations are required for supported scalar helpers and HTTP handlers.
 
 ```sh
-goproof scan -write-baseline goproof-baseline.json
-goproof scan -baseline goproof-baseline.json -json ./... > scan.json
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+goproof scan .
 ```
 
-| Platform | Portable archive |
-| --- | --- |
-| Linux x64 / ARM64 | linux-amd64 / linux-arm64 |
-| macOS Intel / Apple silicon | darwin-amd64 / darwin-arm64 |
-| Windows x64 | windows-amd64 |
+- **CLI** shows failing expressions with source lines and a caret.
+- **Regression tests** can be written with `goproof scan -generate-tests .` for selected arithmetic panics and simple scalar postconditions. Review them before running. The generator never runs tests or overwrites files.
+- **CI** adds `Artyis/GoProof@v0.3.0`, source annotations and `goproof scan -sarif scan.sarif .`. Strict mode is the default. Baseline v2 remains compatible.
+- **Installation** includes shell and PowerShell installers, a Homebrew formula and a Dockerfile.
 
-Go 1.26+ required. Portable archives include Z3. Keep the libexec directory next to the executable. Verify downloads against SHA256SUMS. The standard Linux archive requires Z3 on PATH. The binaries are unsigned.
+**Русский** · Начните с одного пакета без аннотаций. CLI показывает строку сбоя и контрпример. Для части нарушений можно создать Go-тесты. GitHub Action добавляет диагностику к строкам кода и формирует SARIF.
 
-A passing baseline means no new reported failures. Review PARTIAL, UNKNOWN and skipped functions separately. This beta complements Go tests and code review.
+**简体中文** · 可从未加注解的单个包开始。命令行显示出错源码和反例，并可为部分违规生成 Go 回归测试。GitHub Action 提供行级注释及 SARIF 报告。
+
+### Downloads
+
+Go 1.26+ required. Choose a portable archive for Linux x64/ARM64, macOS Intel/Apple silicon or Windows x64. Keep libexec next to the executable. Verify SHA-256 against SHA256SUMS. Binaries are unsigned. The smaller Linux archive requires a separate Z3 executable.
+
+### Verification scope
+
+500 regression cases with known answers · 220 valid contracts proved · 220 violations detected · 60 inconclusive · 0 incorrect verdicts on this suite. Inspect assumptions, skipped functions, PARTIAL and UNKNOWN separately. Keep your tests.
