@@ -159,8 +159,18 @@ func localFile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Normalize the workspace root (e.g. RUNNER~1 on Windows) once.
+	// A link below that root must still fail closed.
+	root, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	canonical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
 	real, err := filepath.EvalSymlinks(abs)
-	if err != nil || real != abs {
+	if err != nil || real != filepath.Join(canonical, path) {
 		return "", fmt.Errorf("missing file or symlink")
 	}
 	return abs, nil

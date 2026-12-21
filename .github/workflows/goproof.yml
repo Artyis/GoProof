@@ -30,7 +30,7 @@ jobs:
       - shell: bash
         run: |
           set -o pipefail
-          go test -timeout 4m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools)$' -v . 2>&1 | tee "$RUNNER_TEMP/results" || {
+          go test -timeout 4m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools|TestLocalFileRejectsLink|TestWindowsFileURI|TestSemanticContractBaseline|TestBaselineBranchIdentity)$' -v . 2>&1 | tee "$RUNNER_TEMP/results" || {
             grep -E 'FAIL|_test.go:|PASS|panic:' "$RUNNER_TEMP/results" | head -25 | cut -c1-400 | sed 's/^/::error::/'
             exit 1
           }
