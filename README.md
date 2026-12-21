@@ -1,6 +1,8 @@
 # GoProof
 
-**Find panics, integer overflows and broken contracts in Go. See the inputs that trigger them.**
+**Find bugs in Go that your tests miss.**<br>
+Run `goproof scan ./...` without annotations to see which inputs trigger panics or integer overflows.<br>
+Add contracts to critical functions and GoProof will use Z3 to check whether they hold for every allowed input.
 
 [![CI](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml/badge.svg?branch=main)](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml) [![Release](https://img.shields.io/github/v/release/Artyis/GoProof)](https://github.com/Artyis/GoProof/releases/latest) ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-007d9c)
 

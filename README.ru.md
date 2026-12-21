@@ -1,6 +1,8 @@
 # GoProof
 
-**GoProof находит паники, переполнения и нарушения контрактов в Go и показывает входные данные, которые их вызывают.**
+**Находите ошибки в Go, которые пропускают тесты.**<br>
+Запустите `goproof scan ./...` без аннотаций. GoProof покажет, на каких входных данных возникает паника или переполняется целое число.<br>
+Добавьте контракты для важных функций, и GoProof с помощью Z3 проверит их выполнение для всех допустимых входных данных.
 
 [![CI](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml/badge.svg?branch=main)](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml) [![Release](https://img.shields.io/github/v/release/Artyis/GoProof)](https://github.com/Artyis/GoProof/releases/latest) ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-007d9c)
 

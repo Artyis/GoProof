@@ -1,6 +1,8 @@
 # GoProof
 
-**GoProof 检测 Go 代码中的 panic、整数溢出和契约违规，并给出触发问题的输入。**
+**找出测试遗漏的 Go 代码缺陷。**<br>
+无需添加注解，运行 `goproof scan ./...` 即可查看哪些输入会触发 panic 或整数溢出。<br>
+为关键函数添加契约后，GoProof 会使用 Z3 验证契约是否对所有允许的输入都成立。
 
 [![CI](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml/badge.svg?branch=main)](https://github.com/Artyis/GoProof/actions/workflows/goproof.yml) [![Release](https://img.shields.io/github/v/release/Artyis/GoProof)](https://github.com/Artyis/GoProof/releases/latest) ![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-007d9c)
 
