@@ -17,7 +17,7 @@
 适用于装有 Go 1.26+、curl 和 tar 的 Linux 或 macOS。安装脚本校验内含 Z3 的压缩包。请在可信的 Go 模块中运行。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/b4197cf0296ec212ab1450f9cbd1a64d646728a8/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 goproof scan .
 ```

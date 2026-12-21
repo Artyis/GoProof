@@ -17,7 +17,7 @@ Would your range check accept a huge read from an empty file? A signed addition 
 Linux and macOS with Go 1.26+, curl and tar. The installer checks the portable archive and includes Z3. Run in a trusted Go module.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/b4197cf0296ec212ab1450f9cbd1a64d646728a8/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 goproof scan .
 ```

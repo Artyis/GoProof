@@ -17,7 +17,7 @@
 Linux и macOS с Go 1.26+, curl и tar. Установщик сверит контрольную сумму архива со встроенным Z3. Запускайте в доверенном Go-модуле.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/b4197cf0296ec212ab1450f9cbd1a64d646728a8/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 goproof scan .
 ```

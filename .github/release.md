@@ -5,7 +5,7 @@
 Start with an existing Go package. No annotations are required for supported scalar helpers and HTTP handlers.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/v0.3.0/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Artyis/GoProof/b4197cf0296ec212ab1450f9cbd1a64d646728a8/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 goproof scan .
 ```
