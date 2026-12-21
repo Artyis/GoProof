@@ -14,6 +14,7 @@ import (
 )
 
 type unsupported string
+type invalidPredicate string
 
 func reject(format string, args ...any) { panic(unsupported(fmt.Sprintf(format, args...))) }
 
@@ -245,6 +246,26 @@ func (x value) predicate() string {
 	return x.term
 }
 
+// Preserve unsupported Go constructs as inconclusive. An ill-typed
+// specification is a configuration error even in baseline mode.
+func (v *engine) contractPredicate(c clause, s state, env map[string]value) string {
+	defer func() {
+		if p := recover(); p != nil {
+			if msg, ok := p.(unsupported); ok {
+				switch msg {
+				case "expected boolean expression", "integer expected", "incompatible operands", "integer operands expected", "invalid aggregate operator":
+					panic(invalidPredicate(string(msg)))
+				}
+				if strings.HasPrefix(string(msg), "unknown or unsupported variable ") {
+					panic(invalidPredicate(string(msg)))
+				}
+			}
+			panic(p)
+		}
+	}()
+	return v.expr(c.expr, s, env).predicate()
+}
+
 func (v *engine) enter(s *state, root bool) {
 	for o := range v.outputs.Variables() {
 		s.vars[o] = v.zero(o.Type())
@@ -256,7 +277,7 @@ func (v *engine) enter(s *state, root bool) {
 			continue
 		}
 		before := len(v.checks)
-		pred := v.expr(c.expr, *s, v.inputs).predicate()
+		pred := v.contractPredicate(c, *s, v.inputs)
 		if root {
 			// Keep undefined preconditions visible even if a later assumption
 			// would exclude the offending input.
@@ -329,7 +350,7 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 					scope[name] = s.vars[obj]
 				}
 			}
-			post := v.expr(c.expr, s, scope).predicate()
+			post := v.contractPredicate(c, s, scope)
 			v.fail(s.path, "(not "+post+")", c.text)
 		}
 	}
@@ -432,6 +453,12 @@ func (v *engine) guard(path, cond string) string {
 func recoverUnsupported(r *result) {
 
 	if p := recover(); p != nil {
+		if err, ok := p.(invalidPredicate); ok {
+			r.Status = "UNKNOWN"
+			r.Reason = string(err)
+			r.invalidContract = true
+			return
+		}
 		if msg, ok := p.(unsupported); ok {
 			r.Status = "UNKNOWN"
 			r.Reason = string(msg)

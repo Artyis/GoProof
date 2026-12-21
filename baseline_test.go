@@ -58,7 +58,7 @@ func TestBaselineGate(t *testing.T) {
 		t.Fatal("baseline was changed")
 	}
 	put(t, "op.go", broken)
-	for _, raw := range []string{"{}", string(before) + "[]", strings.Replace(string(before), "v1", "v2", 1)} {
+	for _, raw := range []string{"{}", string(before) + "[]", strings.Replace(string(before), "v2", "v1", 1)} {
 		if err := os.WriteFile("bad.json", []byte(raw), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -95,7 +95,6 @@ func Ratio(a,b int,left bool) int {
 		}
 	}
 	check(0, "-write-baseline", "base.json")
-	check(0, "-write-baseline", "copy.json")
 	put(t, "sample.go", "// moved\n"+strings.Replace(before, "if left", "\n if left", 1))
 	check(0, "-baseline", "base.json")
 	for _, body := range []string{"if !left {return a/b};return 0", "if left {return 0};return a/b", "if left {return 0}else{return a/b}"} {

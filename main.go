@@ -93,6 +93,9 @@ func contracts(doc *ast.CommentGroup) ([]clause, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s, err)
 		}
+		if _, literal := ast.Unparen(e).(*ast.BasicLit); literal {
+			return nil, fmt.Errorf("%s: expected boolean expression", s)
+		}
 		if parts[0] == "proof:invariant" {
 			out = append(out, clause{e, s, true})
 		}

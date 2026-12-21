@@ -133,6 +133,10 @@ func TestLSP(t *testing.T) {
 	o.mode = "lsp"
 	sampleModule(t, identity)
 	path, _ := filepath.Abs("sample.go")
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
 	uri := (&url.URL{Scheme: "file", Path: path}).String()
 	doc := object{"uri": uri, "text": strings.Replace(identity, "return x", "return 0", 1)}
 	rows := exchange(t, o, object{"id": 1, "method": "initialize"},

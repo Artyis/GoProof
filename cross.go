@@ -24,7 +24,7 @@ func (v *engine) cross(path string, timeout time.Duration, status string) {
 	b.WriteString("))\n(check-sat)\n")
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, path, "--lang=smt2", "--incremental")
+	cmd := exec.CommandContext(ctx, path, "--lang=smt2", "--incremental", "--arrays-exp")
 	cmd.Stdin = strings.NewReader(b.String())
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -37,7 +37,7 @@ func (v *engine) cross(path string, timeout time.Duration, status string) {
 	if status == "FAILED" {
 		want = "sat\nsat"
 	}
-	if strings.TrimSpace(string(out)) != want {
+	if strings.ReplaceAll(strings.TrimSpace(string(out)), "\r\n", "\n") != want {
 		reject("CVC5 did not confirm %s: %.200s", status, out)
 	}
 }

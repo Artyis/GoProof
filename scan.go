@@ -62,6 +62,7 @@ func summarizeScan(rows []result, skipped int) scanReport {
 				f.File = rel
 			}
 		}
+		f.File = filepath.ToSlash(f.File)
 		s.Results = append(s.Results, f)
 	}
 	return s
