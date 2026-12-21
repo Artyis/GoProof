@@ -23,6 +23,7 @@ import (
 )
 
 type sample struct {
+	MinusOne    string `json:",omitempty"`
 	Differences []struct {
 		Args      []int
 		Got, Want int
@@ -42,6 +43,7 @@ type row struct {
 	Module, Version, Source, Requires, Ensures string
 	Go                                         sample
 	Verify, Control                            verdict
+	Automatic                                  *verdict `json:",omitempty"`
 }
 
 func must(err error) {
@@ -106,7 +108,7 @@ func unpack(dir string, p target) {
 const testBody = `
 import ("testing";"encoding/json";"os")
 type diff struct{Args []int;Got,Want int}
-type observation struct{Runs,Violations int;FirstBad,FirstGood []int; Differences []diff;DecimalNew1MinInt32IsInteger,VerifyHit,ControlHit bool}
+type observation struct{MinusOne string;Runs,Violations int;FirstBad,FirstGood []int; Differences []diff;DecimalNew1MinInt32IsInteger,VerifyHit,ControlHit bool}
 func TestGoProofReal(t *testing.T){
  results:=map[string]observation{}
  record:=func(name string,got,want int,in ...int){a:=results[name];a.Differences=append(a.Differences,diff{in,got,want});results[name]=a}
@@ -142,6 +144,17 @@ func execute(dir string, p target) map[string]sample {
 	must(json.Unmarshal(b, &m))
 	return m
 }
+func verifyArgs(cross string, limit int) []string {
+	args := []string{"verify", "-json", "-timeout", "5s"}
+	if limit != 0 {
+		args = append(args, "-unroll", strconv.Itoa(limit))
+	}
+	if cross != "" {
+		args = append(args, "-cvc5", cross)
+	}
+	return args
+}
+
 func verify(dir, bin, cross string, p target, original []byte, control bool, limit int) map[string]verdict {
 	data := original
 	for _, c := range p.contracts {
@@ -161,13 +174,7 @@ func verify(dir, bin, cross string, p target, original []byte, control bool, lim
 		data = bytes.Replace(data, mark, append([]byte(comment), mark...), 1)
 	}
 	must(os.WriteFile(filepath.Join(dir, p.file), data, 0644))
-	args := []string{"verify", "-json", "-timeout", "5s"}
-	if limit != 0 {
-		args = append(args, "-unroll", strconv.Itoa(limit))
-	}
-	if cross != "" {
-		args = append(args, "-cvc5", cross)
-	}
+	args := verifyArgs(cross, limit)
 	var rows []verdict
 	must(json.Unmarshal(run(dir, bin, append(args, ".")...), &rows))
 	if len(rows) != len(p.contracts) {
@@ -179,7 +186,7 @@ func verify(dir, bin, cross string, p target, original []byte, control bool, lim
 		if !ok || m[name].Status != "" {
 			panic(fmt.Sprintf("wrong function: %+v", v))
 		}
-		v.Reason = strings.ReplaceAll(v.Reason, dir+"/", "")
+		v.Reason = strings.ReplaceAll(v.Reason, dir+string(filepath.Separator), "")
 		m[name] = v
 	}
 	return m
@@ -191,7 +198,7 @@ func inputs(name string, v verdict) []int {
 		return nil
 	}
 	keys := map[string]string{
-		"abs": "n", "Binomial": "n k", "NumPermutations": "n k", "Card": "dims[0] dims[1]", "IdxFor": "sub[0] sub[1]",
+		"Ordinal": "x", "abs": "n", "Binomial": "n k", "NumPermutations": "n k", "Card": "dims[0] dims[1]", "IdxFor": "sub[0] sub[1]",
 		"Min": "value_0 value_1", "Max": "value_0 value_1", "Mins": "value values[0]", "Maxs": "value values[0]",
 		"MinSlice": "values[0] values[1]", "MaxSlice": "values[0] values[1]",
 		"LineCount": "screenWidth w", "IsPrintable": "key", "IsWordBreak": "i",
@@ -207,6 +214,29 @@ func inputs(name string, v verdict) []int {
 	}
 	return args
 }
+
+// Separate the first automatic finding from a check with explicit assumptions.
+// Run on pristine sources and only on the two arithmetic helpers under study.
+func automatic(dir, bin, cross string, p target, limit int) map[string]*verdict {
+	found := map[string]*verdict{}
+	for _, c := range p.contracts {
+		if c.name != "abs" && c.name != "Binomial" {
+			continue
+		}
+		name := path.Join(p.module, p.dir) + "." + c.name
+		var results []verdict
+		args := append(verifyArgs(cross, limit), "-auto", "-func", name, ".")
+		must(json.Unmarshal(run(dir, bin, args...), &results))
+		if len(results) != 1 || results[0].Function != name {
+			panic("unexpected automatic selection: " + name)
+		}
+		v := results[0]
+		v.Reason = strings.ReplaceAll(v.Reason, dir+string(filepath.Separator), "")
+		found[c.name] = &v
+	}
+	return found
+}
+
 func check(bin, cross string, p target, limit int) []row {
 	root, err := os.MkdirTemp("", "verify-real-*")
 	must(err)
@@ -225,6 +255,7 @@ func check(bin, cross string, p target, limit int) []row {
 		}
 	}
 
+	auto := automatic(dir, bin, cross, p, limit)
 	actual := verify(dir, bin, cross, p, original, false, limit)
 	negative := verify(dir, bin, cross, p, original, true, limit)
 	// Restore the exact upstream file before running the native checks.
@@ -264,8 +295,11 @@ func check(bin, cross string, p target, limit int) []row {
 		if lines[n] == 0 || a.Status == "" || b.Status == "" || s.Runs == 0 || s.FirstGood == nil {
 			panic("missing evidence: " + n)
 		}
+		if v := auto[n]; v != nil {
+			fmt.Printf("  automatic %s %s %s %v\n", v.Function, v.Status, v.Reason, v.Inputs)
+		}
 		fmt.Printf("%-48s %s control=%s native=%d/%d\n", a.Function, a.Status, b.Status, s.Violations, s.Runs)
-		out = append(out, row{p.module, p.version, path.Join(p.dir, p.file) + ":" + strconv.Itoa(lines[n]), c.requires, c.ensures, s, a, b})
+		out = append(out, row{p.module, p.version, path.Join(p.dir, p.file) + ":" + strconv.Itoa(lines[n]), c.requires, c.ensures, s, a, b, auto[n]})
 	}
 	return out
 }
@@ -282,8 +316,13 @@ func main() {
 	must(err)
 	var rows []row
 	falseProofs, badWitness := 0, 0
+	counts := map[string]int{}
+	runs, violations := 0, 0
 	for _, p := range projects {
 		for _, r := range check(exe, *cross, p, *limit) {
+			counts[r.Verify.Status]++
+			runs += r.Go.Runs
+			violations += r.Go.Violations
 			if r.Verify.Status == "VERIFIED" && r.Go.Violations > 0 {
 				falseProofs++
 			}
@@ -302,6 +341,7 @@ func main() {
 	must(os.WriteFile(*out, append(data, '\n'), 0644))
 	fmt.Printf("%d contracts and %d negative controls, false VERIFIED: %d\n", len(rows), len(rows), falseProofs)
 	fmt.Println("unconfirmed witnesses:", badWitness)
+	fmt.Printf("Contracts: %v, native checks: %d, differences: %d\n", counts, runs, violations)
 	if falseProofs+badWitness != 0 {
 		os.Exit(1)
 	}

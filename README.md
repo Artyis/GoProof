@@ -10,6 +10,8 @@ Add contracts to critical functions and GoProof will use Z3 to check whether the
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
 
+[GoProof on six Go libraries · See the overflow, the contract and the missed bug](benchmark/real/README.md)
+
 ## Why use it?
 
 Would your range check accept a huge read from an empty file? A signed addition can wrap and pass the check. GoProof uses Z3 to find cases like this in supported functions, even without annotations. It runs locally and adds no production runtime code.

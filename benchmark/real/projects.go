@@ -34,7 +34,24 @@ func integers(pkg, lo, hi string) target {
  `}
 }
 
+// Parent and fixing commit of dustin/go-humanize#40bf541. Both signs
+// are checked so that the control also has an independent positive case.
+func ordinal(version, sum string) target {
+	return target{"github.com/dustin/go-humanize", version, sum, ".", "ordinals.go", "humanize", []contract{
+		{"Ordinal", "x==-1 || x==1", `(x==-1 && result=="-1st") || (x==1 && result=="1st")`},
+	}, `
+ for _,n:=range []int{-1,1}{
+  want:="1st";if n<0{want="-1st"}
+  got:=Ordinal(n)
+  check("Ordinal",got==want,n)
+  if n<0 {a:=results["Ordinal"];a.MinusOne=got;results["Ordinal"]=a}
+ }
+ `}
+}
+
 var projects = []target{
+	ordinal("v1.1.1-0.20261211012758-d52b465e55e7", "h1:iSJv3BDIExjHqtavVmyv8pDVNF4iU+22Qqbu/HpNJ2A="),
+	ordinal("v1.1.1-0.20261211012931-40bf541cde25", "h1:MFoEJY0C5EHF2yzmEYb32o6X+gtSDsDurcLWNsurgE4="),
 	{"github.com/shopspring/decimal", "v1.4.0", "h1:bxl37RwXBklmTi0C79JfXCEBD1cqqHt0bbgBAGFp81k=", ".", "decimal.go", "decimal", []contract{
 		{"abs", "", "result>=0 && (result==n || result== -n)"},
 	}, `

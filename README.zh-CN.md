@@ -10,6 +10,8 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [下载](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [使用指南](docs/guide.zh-CN.md) · [MITNC-1.0](LICENSE)
 
+[GoProof 实测六个 Go 库 · 查看溢出、契约与漏报案例](benchmark/real/README.zh-CN.md)
+
 ## 为什么使用 GoProof
 
 空文件能通过超大范围的读取检查吗？当偏移量与长度相加发生溢出时，检查可能意外通过。GoProof 使用 Z3 在支持的函数中查找此类输入，无需预先编写契约。分析在本地运行，不增加生产运行时开销。
