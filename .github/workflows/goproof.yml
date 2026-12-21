@@ -76,3 +76,9 @@ jobs:
         run: |
           export PATH="$(pwd)/$(echo unpacked/*/libexec):$PATH"
           go test -timeout 8m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools|TestLocalFileRejectsLink|TestWindowsFileURI|TestSemanticContractBaseline|TestBaselineBranchIdentity)$' .
+      - name: Run full Windows suite with bundled solver
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          export PATH="$(pwd)/$(echo unpacked/*/libexec):$PATH"
+          go test -timeout 15m -count=1 ./...
