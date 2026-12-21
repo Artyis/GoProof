@@ -4,6 +4,29 @@ permissions:
   contents: read
   actions: read
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: python3 -m pip install --target .tools z3-solver==5.5.0.0
+      - run: sudo apt-get update && sudo apt-get install -y cvc5
+      - shell: bash
+        run: |
+          export PATH="$PWD/.tools/bin:$PATH"
+          go build -o goproof .
+          cvc5 --version |head -1
+          go run ./benchmark -bin ./goproof -max-unknown 60 -cvc5 cvc5 || {
+            python3 - <<'PY'
+          import json,collections
+          r=json.load(open('.goproof/benchmark/report.json'))
+          print("::notice::"+str(r['Totals']))
+          print("::notice::"+str(collections.Counter(c.get("reason","")[:150] for c in r["Cases"] if c["actual"]=="UNKNOWN").most_common(4)))
+          PY
+            exit 1
+          }
   windows:
     runs-on: windows-latest
     steps:
@@ -30,7 +53,7 @@ jobs:
       - shell: bash
         run: |
           set -o pipefail
-          go test -timeout 4m -count=1 -run '^(TestMCP|TestLSP|TestScanFirstRun|TestCertificates|TestScaledCertificate|TestMCPAgentTools|TestLocalFileRejectsLink|TestWindowsFileURI|TestSemanticContractBaseline|TestBaselineBranchIdentity)$' -v . 2>&1 | tee "$RUNNER_TEMP/results" || {
-            grep -E 'FAIL|_test.go:|PASS|panic:' "$RUNNER_TEMP/results" | head -25 | cut -c1-400 | sed 's/^/::error::/'
+          go test -timeout 15m -count=1 -v ./... 2>&1 | tee "$RUNNER_TEMP/results" || {
+            grep -E 'FAIL|_test.go:|panic:' "$RUNNER_TEMP/results" | head -25 | cut -c1-400 | sed 's/^/::error::/'
             exit 1
           }
