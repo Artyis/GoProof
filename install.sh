@@ -21,7 +21,7 @@ target=$prefix/lib/$pkg
 bin=$prefix/bin/goproof
 if [ -e "$bin" ] || [ -L "$bin" ]; then
   case "$(readlink "$bin" || true)" in
-    "$prefix"/lib/goproof-*-portable/goproof) ;;
+    "$prefix"/lib/goproof-*-portable/goproof|"$prefix"/lib/goproof-*-portable/launch) ;;
     *) echo "Refusing to replace $bin" >&2; exit 1 ;;
   esac
 fi
@@ -33,13 +33,24 @@ curl -fsSL --retry 3 "$url/SHA256SUMS" -o SHA256SUMS
 awk -v file="$pkg.tar.gz" '$2==file {print $1"  "file; n++} END {exit n!=1}' SHA256SUMS > check
 if command -v sha256sum >/dev/null; then sha256sum -c check; else shasum -a 256 -c check; fi
 tar -xzf "$pkg.tar.gz"
-"./$pkg/goproof" doctor
+"./$pkg/goproof" doctor >/dev/null
 if [ -e "$target" ] || [ -L "$target" ]; then
   cmp "$pkg/goproof" "$target/goproof"
   cmp "$pkg/libexec/z3" "$target/libexec/z3"
 else
   mv "$pkg" "$target"
 fi
-ln -sfn "$target/goproof" "$bin"
+# Darwin may return the symlink from os.Executable. Launch via the real
+# path so that the portable binary always finds its private libexec/z3.
+cat > launch <<'END'
+#!/bin/sh
+set -eu
+launcher=$(readlink "$0")
+exec "${launcher%/*}/goproof" "$@"
+END
+chmod 755 launch
+mv -f launch "$target/launch"
+ln -sfn "$target/launch" "$bin"
+"$bin" doctor
 printf 'Installed %s\n' "$bin"
 case ":$PATH:" in *:"$prefix/bin":*) ;; *) printf 'Add %s/bin to PATH.\n' "$prefix" ;; esac
