@@ -1,0 +1,51 @@
+name: Publish GoProof beta
+on:
+  push:
+    branches: [main]
+    paths: [.github/release.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: goproof-beta-release
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish tested archives for the existing beta tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(awk '$1=="const" && $2=="version" {gsub(/"/,"",$4); print $4}' release.go)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]
+          tag="v$version"
+          sha=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$sha" HEAD
+          run=$(gh run list --workflow goproof.yml --branch main --event push --commit "$sha" --status success --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$run" || { echo "No successful main CI run for $tag"; exit 1; }
+          gh run download "$run" --name goproof-archives --dir dist
+          git archive --prefix="goproof-$version-source/" --format=tar.gz -o "dist/goproof-$version-source.tar.gz" "$sha"
+          cd dist
+          for suffix in linux-amd64.tar.gz linux-amd64-portable.tar.gz linux-arm64-portable.tar.gz darwin-amd64-portable.tar.gz darwin-arm64-portable.tar.gz windows-amd64-portable.zip; do
+            file="goproof-$version-$suffix"
+            test -s "$file"
+            test "$(sha256sum "$file")" = "$(cat "$file.sha256")"
+          done
+          archives=(goproof-"$version"-*.tar.gz goproof-"$version"-*.zip)
+          test "${#archives[@]}" -eq 7
+          sha256sum "${archives[@]}" > SHA256SUMS
+          gh release create "$tag" --verify-tag --draft --prerelease --title "GoProof Verify $tag" --notes-file ../.github/release.md "${archives[@]}" SHA256SUMS
+          gh release edit "$tag" --draft=false --prerelease
