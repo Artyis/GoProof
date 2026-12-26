@@ -33,7 +33,7 @@ func (v *engine) call(n *ast.CallExpr, s state, env map[string]value) value {
 		}
 	}
 	id, ok := n.Fun.(*ast.Ident)
-	if !ok || n.Ellipsis.IsValid() {
+	if !ok || (env != nil && n.Ellipsis.IsValid()) {
 		reject("expected direct call")
 	}
 	obj := v.pkg.TypesInfo.ObjectOf(id)
@@ -145,7 +145,7 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 	if fn == nil {
 		fn, _ = v.pkg.TypesInfo.ObjectOf(id).(*types.Func)
 	}
-	if fn == nil || fn.Pkg() == nil || n.Ellipsis.IsValid() {
+	if fn == nil || fn.Pkg() == nil {
 		reject("unsupported call %s", id)
 	}
 	if v.active[fn] || len(v.active) >= 16 {
@@ -176,7 +176,12 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 	if resume != nil {
 		want = 0
 	}
-	if decl == nil || decl.Body == nil || sig.Variadic() || sig.Results().Len() != want || sig.Params().Len() != len(n.Args) {
+	// With f(prefix, xs...) Go passes the slice itself, preserving its
+	// offset, capacity and backing cell. Packed variadics need a new array.
+	if sig.Variadic() != n.Ellipsis.IsValid() {
+		reject("unsupported variadic call %s", id)
+	}
+	if decl == nil || decl.Body == nil || sig.Results().Len() != want || sig.Params().Len() != len(n.Args) {
 		reject("unsupported callee %s", id)
 	}
 	cs, err := contracts(decl.Doc)

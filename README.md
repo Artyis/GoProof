@@ -10,7 +10,7 @@ Add contracts to critical functions and GoProof will use Z3 to check whether the
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
 
-[GoProof on six Go libraries · See the overflow, the contract and the missed bug](benchmark/real/README.md)
+[Six Go libraries · 27 contracts and two automatic overflow witnesses](benchmark/real/README.md)
 
 ## Why use it?
 
@@ -73,7 +73,7 @@ Exit 1 means new FAILED results. Exit 2 means an invalid comparison or run error
 | [Gobra](https://github.com/viperproject/gobra) | Modular verification of Go programs using Viper |
 | **GoProof** | Explicit contracts, selected unannotated helpers and HTTP handlers, CI baselines |
 
-500 regression cases with known answers. 220 valid contracts proved, 220 violations detected, 60 inconclusive. No incorrect verdicts on this suite.
+**0.3.1-dev** · 500 regression cases with known answers. 223 valid contracts proved, 222 violations detected, 55 inconclusive. No incorrect verdicts on this suite.
 
 ![Benchmark of 500 cases](docs/benchmark.svg)
 

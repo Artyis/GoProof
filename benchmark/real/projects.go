@@ -61,6 +61,10 @@ var projects = []target{
  }
  for n:=-65536;n<=65536;n++{probe(int32(n))}
  for n:=0;n<1024;n++{probe(-2147483648+int32(n));probe(2147483647-int32(n))}
+ if in:=probes["abs"][2];len(in)==1 && in[0]>=-2147483648 && in[0]<=2147483647 {
+  n:=in[0];want:=n;if n<0{want= -n}
+  s:=results["abs"];s.AutomaticReplay=&diff{in,int(abs(int32(n))),want};results["abs"]=s
+ }
  // Real public caller. Do not construct a huge decimal expansion.
  a:=results["abs"];a.DecimalNew1MinInt32IsInteger=New(1,-2147483648).IsInteger();results["abs"]=a
  if New(1,-2147483647).IsInteger(){t.Fatal("adjacent exponent control")}
@@ -71,6 +75,17 @@ var projects = []target{
 		{"Card", "len(dims)==2 && dims[0]>=1 && dims[0]<=16 && dims[1]>=1 && dims[1]<=16", "result==dims[0]*dims[1]"},
 		{"IdxFor", "len(dims)==2 && len(sub)==2 && dims[0]==4 && dims[1]==5 && sub[0]>=0 && sub[0]<4 && sub[1]>=0 && sub[1]<5", "result==sub[0]*5+sub[1]"},
 	}, `
+ // Replay the actual automatic witness independently of the contract grid.
+ // Reject invalid or expensive requests before invoking either implementation.
+ if in:=probes["Binomial"][2];len(in)==2 {
+  n,k:=in[0],in[1]
+  if k>=0 && n>=k && (k<=16 || n-k<=16) {
+   want:=new(big.Int).Binomial(int64(n),int64(k))
+   if want.IsInt64() {
+    a:=results["Binomial"];a.AutomaticReplay=&diff{in,Binomial(n,k),int(want.Int64())};results["Binomial"]=a
+   }
+  }
+ }
  for n:=3037000495;n<=3037000510;n++{
   // Divide the even factor first, so the reference product fits int64.
   a,b:=n,n-1;if a%2==0{a/=2}else{b/=2}

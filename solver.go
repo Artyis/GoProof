@@ -64,10 +64,26 @@ func (v *engine) solve(path string, timeout time.Duration) (string, string, map[
 	for i, c := range v.checks {
 		fmt.Fprintf(&query, "(ite %s %d ", c.condition, i+1)
 	}
-	query.WriteString("0" + strings.Repeat(")", len(v.checks)) + ")\n(assert (> bad 0))\n(check-sat)")
+	query.WriteString("0" + strings.Repeat(")", len(v.checks)) + ")\n")
+	probe := v.plan != nil && v.plan.overflowOnly
+	if probe {
+		query.WriteString("(assert (or false")
+		for i, c := range v.checks {
+			if !c.uncertain && strings.Contains(c.reason, " overflow ") {
+				fmt.Fprintf(&query, " (= bad %d)", i+1)
+			}
+		}
+		query.WriteString("))\n")
+	} else {
+		query.WriteString("(assert (> bad 0))\n")
+	}
+	query.WriteString("(check-sat)")
 	send(query.String())
 	switch answer := read(); answer {
 	case "unsat":
+		if probe {
+			return "UNKNOWN", "no overflow in probe", nil
+		}
 		return "VERIFIED", "", nil
 	case "sat":
 	default:

@@ -194,6 +194,13 @@ func verifyMode(pkg *packages.Package, f *ast.FuncDecl, name string, cs []clause
 		x := v.fresh(p.Type(), p.Name(), &s)
 		v.params[p.Name()] = p
 		v.inputs[p.Name()] = x
+		// Prefer inputs whose individual magnitudes fit in half a word.
+		// Their product can overflow even when a subsequent division fits.
+		if v.plan != nil && v.plan.overflowOnly && !x.boolean {
+			bits := pkg.TypesSizes.Sizeof(p.Type()) * 4
+			limit := new(big.Int).Lsh(big.NewInt(1), uint(bits))
+			fmt.Fprintf(&v.script, "(assert (< (abs %s) %s))\n", x.integer(), limit)
+		}
 		s.vars[p] = x
 	}
 	v.globals(f, &s)

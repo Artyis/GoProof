@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -52,5 +54,58 @@ func TestPublishedResults030(t *testing.T) {
 	}
 	if proofs != 19 || failures != 2 || unknown != 6 || controls != 21 || runs != 925607 || diffs != 12 {
 		t.Fatal("report and documentation disagree", proofs, failures, unknown, controls, runs, diffs)
+	}
+}
+
+// Compare like-for-like: neither input domains nor contract predicates can
+// change when a regression report is regenerated.
+func TestStage361Results(t *testing.T) {
+	load := func(file string) []row {
+		t.Helper()
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var rows []row
+		if err := json.Unmarshal(b, &rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	before, after := load("results-v0.3.0.json"), load("results-stage36.1.json")
+	if len(before) != len(after) {
+		t.Fatal("changed corpus")
+	}
+	resolved, automatic := 0, 0
+	for i, r := range after {
+		b := before[i]
+		if b.Module != r.Module || b.Version != r.Version || b.Source != r.Source || b.Verify.Function != r.Verify.Function || b.Requires != r.Requires || b.Ensures != r.Ensures || b.Go.Runs != r.Go.Runs || b.Go.Violations != r.Go.Violations || b.Go.MinusOne != r.Go.MinusOne {
+			t.Fatalf("changed case %d: %s", i, r.Source)
+		}
+		if b.Verify.Status == "UNKNOWN" {
+			resolved++
+		} else if b.Verify.Status != r.Verify.Status {
+			t.Fatal("changed prior result", r.Verify)
+		}
+		if r.Go.Violations == 0 {
+			if r.Verify.Status != "VERIFIED" {
+				t.Fatal(r.Verify)
+			}
+		} else if r.Verify.Status != "FAILED" || !r.Go.VerifyHit {
+			t.Fatal(r.Verify)
+		}
+		if r.Control.Status != "FAILED" || !r.Go.ControlHit {
+			t.Fatal(r.Control)
+		}
+		if b.Automatic != nil {
+			automatic++
+			v, d := r.Automatic, r.Go.AutomaticReplay
+			if v == nil || v.Function != r.Verify.Function || v.Status != "FAILED" || !strings.Contains(v.Reason, " overflow ") || d == nil || d.Got == d.Want || !slices.Equal(d.Args, inputs(v.Function[strings.LastIndexByte(v.Function, '.')+1:], *v)) {
+				t.Fatal("missing automatic witness", r.Source)
+			}
+		}
+	}
+	if resolved != 6 || automatic != 2 {
+		t.Fatal(resolved, automatic)
 	}
 }

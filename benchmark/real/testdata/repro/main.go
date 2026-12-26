@@ -21,6 +21,14 @@ func main() {
 	if !got || adjacent {
 		panic("decimal result changed")
 	}
+	// This witness came from an unannotated scan, outside the 16-input grid.
+	const n = 4294967294
+	actual := combin.Binomial(n, 2)
+	exact := new(big.Int).Binomial(n, 2)
+	fmt.Printf("Automatic: Binomial(%d, 2) = %d, want %s\n", n, actual, exact)
+	if !exact.IsInt64() || int64(actual) == exact.Int64() {
+		panic("automatic witness did not reproduce")
+	}
 	count := 0
 	for n := 3037000495; n <= 3037000510; n++ {
 		got := combin.Binomial(n, 2)

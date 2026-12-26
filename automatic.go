@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -172,6 +173,22 @@ func (o options) autoVerify(p *packages.Package, f *ast.FuncDecl, name string) (
 		x.Auto = a
 		return x
 	}
+	// A guard panic can mask an overflow on a different path. Search a
+	// short prefix first, using the same ordered obligations. Only a
+	// concrete counterexample can leave this pass; absence proves nothing.
+	if o.plan != nil && productLoop(f) {
+		probe := *o.plan
+		probe.overflowOnly = true
+		if probe.unroll == 0 || probe.unroll > 2 {
+			probe.unroll = 2
+		}
+		x := verifyMode(p, f, name, nil, o.solver, min(o.timeout, time.Second), nil, o.cross, false, &probe)
+		if x.Status == "FAILED" && strings.Contains(x.Reason, " overflow ") {
+			a.Scope = "overflow-review"
+			x.Auto = a
+			return x
+		}
+	}
 	// No inferred preconditions. A failing guess must never hide a real fault.
 	safety := check(nil)
 	if safety.Status == "FAILED" {
@@ -216,4 +233,33 @@ func (o options) autoVerify(p *packages.Package, f *ast.FuncDecl, name string) (
 		a.Rejected++
 	}
 	return safety
+}
+
+func productLoop(f *ast.FuncDecl) bool {
+	found := false
+	ast.PreorderStack(f.Body, nil, func(n ast.Node, stack []ast.Node) bool {
+		if found {
+			return false
+		}
+		switch op := n.(type) {
+		case *ast.BinaryExpr:
+			if op.Op != token.MUL {
+				return true
+			}
+		case *ast.AssignStmt:
+			if op.Tok != token.MUL_ASSIGN {
+				return true
+			}
+		default:
+			return true
+		}
+		for _, a := range stack {
+			switch a.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
 }

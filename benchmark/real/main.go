@@ -22,14 +22,17 @@ import (
 	"time"
 )
 
+type difference struct {
+	Args      []int
+	Got, Want int
+}
+
 type sample struct {
-	MinusOne    string `json:",omitempty"`
-	Differences []struct {
-		Args      []int
-		Got, Want int
-	} `json:",omitempty"`
-	DecimalNew1MinInt32IsInteger bool `json:"DecimalNew1MinInt32IsInteger,omitempty"`
-	VerifyHit, ControlHit        bool `json:",omitempty"`
+	MinusOne                     string       `json:",omitempty"`
+	Differences                  []difference `json:",omitempty"`
+	AutomaticReplay              *difference  `json:",omitempty"`
+	DecimalNew1MinInt32IsInteger bool         `json:"DecimalNew1MinInt32IsInteger,omitempty"`
+	VerifyHit, ControlHit        bool         `json:",omitempty"`
 	Runs, Violations             int
 	FirstBad                     []int `json:",omitempty"`
 	FirstGood                    []int `json:",omitempty"`
@@ -108,12 +111,12 @@ func unpack(dir string, p target) {
 const testBody = `
 import ("testing";"encoding/json";"os")
 type diff struct{Args []int;Got,Want int}
-type observation struct{MinusOne string;Runs,Violations int;FirstBad,FirstGood []int; Differences []diff;DecimalNew1MinInt32IsInteger,VerifyHit,ControlHit bool}
+type observation struct{AutomaticReplay *diff;MinusOne string;Runs,Violations int;FirstBad,FirstGood []int; Differences []diff;DecimalNew1MinInt32IsInteger,VerifyHit,ControlHit bool}
 func TestGoProofReal(t *testing.T){
  results:=map[string]observation{}
  record:=func(name string,got,want int,in ...int){a:=results[name];a.Differences=append(a.Differences,diff{in,got,want});results[name]=a}
  _=record
- var probes map[string][2][]int
+ var probes map[string][3][]int
  raw,err:=os.ReadFile("probes.json");if err!=nil{t.Fatal(err)}
  if err=json.Unmarshal(raw,&probes);err!=nil{t.Fatal(err)}
  match:=func(a,b []int)bool{if len(a)!=len(b){return false};for i:=range a{if a[i]!=b[i]{return false}};return true}
@@ -134,6 +137,9 @@ func execute(dir string, p target) map[string]sample {
 	imports := ""
 	if strings.Contains(p.oracle, "strings.") {
 		imports = "import \"strings\"\n"
+	}
+	if strings.Contains(p.oracle, "big.Int") {
+		imports += "import \"math/big\"\n"
 	}
 	code := "package " + p.pkg + "\n" + imports + fmt.Sprintf(testBody, p.oracle)
 	must(os.WriteFile(filepath.Join(dir, "stage23_test.go"), []byte(code), 0644))
@@ -260,10 +266,14 @@ func check(bin, cross string, p target, limit int) []row {
 	negative := verify(dir, bin, cross, p, original, true, limit)
 	// Restore the exact upstream file before running the native checks.
 	must(os.WriteFile(filepath.Join(dir, p.file), original, 0644))
-	probes := map[string][2][]int{}
+	probes := map[string][3][]int{}
 	for _, c := range p.contracts {
 		n := c.name
-		probes[n] = [2][]int{inputs(n, actual[n]), inputs(n, negative[n])}
+		var witness []int
+		if v := auto[n]; v != nil {
+			witness = inputs(n, *v)
+		}
+		probes[n] = [3][]int{inputs(n, actual[n]), inputs(n, negative[n]), witness}
 	}
 	data, err := json.Marshal(probes)
 	must(err)
@@ -320,6 +330,17 @@ func main() {
 	runs, violations := 0, 0
 	for _, p := range projects {
 		for _, r := range check(exe, *cross, p, *limit) {
+			if v := r.Automatic; v != nil {
+				if v.Status == "VERIFIED" && r.Go.Violations > 0 {
+					falseProofs++
+				}
+				if v.Status == "FAILED" {
+					d := r.Go.AutomaticReplay
+					if d == nil || d.Got == d.Want || !slices.Equal(d.Args, inputs(v.Function[strings.LastIndexByte(v.Function, '.')+1:], *v)) {
+						badWitness++
+					}
+				}
+			}
 			counts[r.Verify.Status]++
 			runs += r.Go.Runs
 			violations += r.Go.Violations

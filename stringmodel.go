@@ -42,7 +42,16 @@ func (v *engine) textOp(a, b value, op token.Token, s state, code bool) value {
 		if code {
 			v.fail(s.path, "(not "+v.bounds(types.Typ[types.Int], n.term)+")", "string length overflow")
 		}
-		return value{data: &aggregate{text: true, length: n.term, capacity: n.term, elem: types.Typ[types.Byte]}}
+		out := &aggregate{text: true, length: n.term, capacity: n.term, elem: types.Typ[types.Byte]}
+		// Append a literal only to a fully modeled string. Never invent
+		// storage or lose the original witness for a symbolic input.
+		if x.array != "" && x.offset == "" && x.label == "" && y.literal != nil && len(*y.literal) <= 128 {
+			out.array = x.array
+			for i, c := range []byte(*y.literal) {
+				out.array = fmt.Sprintf("(store %s (+ %s %d) %d)", out.array, x.length, i, c)
+			}
+		}
+		return value{data: out}
 	}
 	if (op == token.EQL || op == token.NEQ) && (x.length == "0" || y.length == "0") {
 		return v.bind(value{boolean: true, term: "(" + operators[op] + " " + x.length + " " + y.length + ")"})
@@ -97,6 +106,8 @@ func (v *engine) standardCall(sel *ast.SelectorExpr, n *ast.CallExpr, s state) (
 		}
 		x := v.expr(n.Args[0], s, nil).integer()
 		return v.bind(value{term: "(or (< " + x + " 128) (>= " + x + " 192))", boolean: true}), true
+	case "strconv.Itoa":
+		return v.itoa(v.expr(n.Args[0], s, nil).integer()), true
 	case "strings.Clone":
 		if len(n.Args) != 1 {
 			reject("expected string")
@@ -128,4 +139,25 @@ func (v *engine) textMatch(x, y value, s state, mode string) value {
 		pred = fmt.Sprintf("(and %s (= %s %d))", pred, ch.term, c)
 	}
 	return v.bind(value{term: pred, boolean: true})
+}
+
+// Build canonical decimal bytes right to left. Magnitudes are SMT integers,
+// so abs(MinInt) fits. Unused leading digits have negative indices and
+// the optional minus sign replaces the leading zero at position zero.
+func (v *engine) itoa(x string) value {
+	lo, _ := integerBounds(v.pkg, types.Typ[types.Int])
+	digits := len(lo.String()) - 1
+	magnitude := v.bind(value{term: "(abs " + x + ")"}).term
+	length := "1"
+	for i := 1; i < digits; i++ {
+		length = fmt.Sprintf("(ite (>= %s 1%s) %d %s)", magnitude, strings.Repeat("0", i), i+1, length)
+	}
+	length = v.bind(value{term: fmt.Sprintf("(+ %s (ite (< %s 0) 1 0))", length, x)}).term
+	a := v.array(types.Typ[types.Byte], length, "", true)
+	a.text = true
+	for i := 0; i < digits; i++ {
+		a.array = fmt.Sprintf("(store %s (- %s %d) (+ 48 (mod (div %s 1%s) 10)))", a.array, length, i+1, magnitude, strings.Repeat("0", i))
+	}
+	a.array = fmt.Sprintf("(store %s (ite (< %s 0) 0 (- 1)) 45)", a.array, x)
+	return value{data: a}
 }

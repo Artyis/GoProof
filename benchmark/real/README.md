@@ -1,18 +1,18 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [JSON](results-v0.3.0.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json)
 
 # GoProof on six Go libraries
 
-**One automatic finding, one result requiring a contract, one missed historical bug.** These are selected functions with pinned versions, not a whole-project audit or a claim of first discovery.
+**Same 27 contracts, same six libraries. UNKNOWN fell from 6 to 0.** Five previously inconclusive cases are now proved. One now reproduces a historical bug. Only selected functions and input domains were checked.
 
 | Project | VERIFIED | FAILED | UNKNOWN | Native checks |
 |---|---:|---:|---:|---:|
 | [shopspring/decimal](https://github.com/shopspring/decimal/blob/v1.4.0/decimal.go#L1269-L1293) v1.4.0 | 0 | 1 | 0 | 133121 |
 | [Gonum](https://github.com/gonum/gonum/blob/v0.16.0/stat/combin/combin.go#L18-L45) v0.16.0 | 3 | 1 | 0 | 419 |
-| [go-humanize](https://github.com/dustin/go-humanize/commit/40bf541cde2525d6f62c860877790fbe918b67e1) d52b465 → 40bf541 | 0 | 0 | 2 | 4 |
-| [go-imath](https://github.com/adam-lavrik/go-imath/tree/265a42a96f0b) 265a42a | 8 | 0 | 4 | 786432 |
+| [go-humanize](https://github.com/dustin/go-humanize/commit/40bf541cde2525d6f62c860877790fbe918b67e1) d52b465 → 40bf541 | 1 | 1 | 0 | 4 |
+| [go-imath](https://github.com/adam-lavrik/go-imath/tree/265a42a96f0b) 265a42a | 12 | 0 | 0 | 786432 |
 | [readline](https://github.com/chzyer/readline/tree/v1.5.1) v1.5.1 | 3 | 0 | 0 | 4351 |
 | [blackfriday](https://github.com/russross/blackfriday/tree/v2.0.1) v2.0.1 | 5 | 0 | 0 | 1280 |
-| **27** | **19** | **2** | **6** | **925607** |
+| **27** | **24** | **3** | **0** | **925607** |
 
 ## Replay the two numerical cases
 
@@ -30,28 +30,34 @@ IsInteger(1e-2147483648) = true, want false (adjacent exponent: false)
 
 On the unchanged source, `verify -auto` found `abs(-2147483648)` returning a negative int32. GoProof checked the helper. A separate native call confirmed the public consequence. The loop in `IsInteger` skips all iterations, so a nonzero fraction is classified as an integer. The adjacent exponent returns false.
 
-### combin.Binomial(3037000501, 2)
+### combin.Binomial
 
 ```text
+Automatic: Binomial(4294967294, 2) = -10737418237, want 9223372026117357571
 Binomial(3037000501, 2) = -4611686016836150558, want 4611686020018625250
 Binomial differences: 10/16
 ```
 
-The automatic run stopped at the documented panic for negative n. We excluded that domain and checked `k=2` and `3037000495 ≤ n ≤ 3037000510` against `2 × result = n × (n − 1)`. The multiplication overflows before division by two, although the final answer fits. The upstream documentation explicitly disclaims overflow checks. We classify this as a numerical limitation. The standalone program compares against `math/big.Int.Binomial`.
+On the original unannotated package, both `scan` and `verify -auto` found the first input above. The product overflows before division by two, although the exact answer fits in int64. The original contract checks a separate 16-input range. Gonum documents that it does not check overflow. We compare the actual automatic witness against `math/big.Int.Binomial` outside the grid.
+
+For multiplication in loops, an extra search tries at most two iterations and integer arguments with magnitudes below 2^(bit width/2). It can report only a concrete overflow as the first failing check on that path. Otherwise normal verification continues. The search cannot establish VERIFIED. A full automatic package scan still returns UNKNOWN for factorial at the loop cutoff.
 
 ### humanize.Ordinal(-1)
 
-Native Go returned `-1th` before the fix and `-1st` after. GoProof reported UNKNOWN for both revisions because it could not model `strconv.Itoa`. The other four UNKNOWN results were MinSlice and MaxSlice in i8 and u8 (`expected direct call`).
+For x ∈ {−1, 1}, GoProof now models `strconv.Itoa` and the literal suffix. It reports FAILED at −1 before the fix (`-1th`) and VERIFIED after (`-1st`). The four remaining cases are MinSlice and MaxSlice on two-element i8 and u8 slices. Passing a slice with `xs...` now preserves the backing storage and offset.
 
 ## Full experiment
 
-[GoProof v0.3.0](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · Linux amd64 · Go 1.27.3 · Z3 5.5.0 · 5 s
+Build from this checkout. The v0.3.0 binaries predate these changes.
+
+0.3.1-dev · Linux amd64 · Go 1.27.3 · Z3 5.5.0 · cvc5 1.1.2 · 5 s
 
 The harness downloads pinned modules, checks their sums, runs automatic checks on abs and Binomial, then inserts [reviewable contracts](projects.go) into temporary copies. It checks each predicate and its negation separately, restores the original sources and executes native checks. Use an isolated environment because this runs third-party Go code.
 
 ```sh
-goproof doctor
-go run ./benchmark/real -bin "$(command -v goproof)" -unroll 3 -out .goproof/real.json
+go build -o .goproof/goproof .
+.goproof/goproof doctor
+go run ./benchmark/real -bin .goproof/goproof -unroll 3 -cvc5 cvc5 -out .goproof/real.json
 ```
 
-12 differing inputs across three cases. Native checks contradicted none of the 19 proofs and confirmed both FAILED witnesses. Negated controls produced 21 confirmed FAILED and 6 UNKNOWN. Samples are unevenly distributed and do not establish an overall accuracy rate. A preliminary run with the default loop bound timed out on Binomial. The published run uses three unfoldings, enough for k=2. Solver timeouts and witnesses may vary.
+All 27 negated controls failed as expected. Native checks confirmed all three contract failures and both automatic overflow witnesses, and contradicted none of the 24 proofs. The original 925,607 checks include 12 differing inputs across three cases. Automatic replays are separate. This does not estimate overall accuracy. The report uses three loop unfoldings. Timeout behavior and witnesses can vary.

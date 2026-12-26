@@ -10,7 +10,7 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [下载](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [使用指南](docs/guide.zh-CN.md) · [MITNC-1.0](LICENSE)
 
-[GoProof 实测六个 Go 库 · 查看溢出、契约与漏报案例](benchmark/real/README.zh-CN.md)
+[六个 Go 库 · 27 个契约与两个自动发现的溢出反例](benchmark/real/README.zh-CN.md)
 
 ## 为什么使用 GoProof
 
@@ -73,7 +73,7 @@ goproof scan -baseline goproof-baseline.json -json ./... > scan.json
 | [Gobra](https://github.com/viperproject/gobra) | 基于 Viper 对 Go 程序进行模块化验证 |
 | **GoProof** | 检查显式契约、受支持的无注解函数和 HTTP 处理函数，并通过 CI 基线跟踪新增问题 |
 
-500 个已知答案的回归用例中，证明了 220 个有效契约，发现 220 处违规，60 个无法判定。该测试集上没有错误判定。
+**0.3.1-dev** · 500 个已知答案的回归用例中，证明了 223 个有效契约，发现 222 处违规，55 个无法判定。该测试集上没有错误判定。
 
 ![GoProof 在 500 道基准测试题上的结果](docs/benchmark.svg)
 

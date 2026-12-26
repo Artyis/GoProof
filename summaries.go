@@ -13,6 +13,7 @@ import (
 // Each plan belongs to one typed source snapshot. It is built bottom-up and
 // becomes read-only before parallel verification starts.
 type proofPlan struct {
+	overflowOnly    bool
 	useRelations    bool
 	relations       map[*types.Func][]clause
 	httpCFG         *sync.Map

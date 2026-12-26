@@ -1,0 +1,952 @@
+[
+  {
+    "Module": "github.com/dustin/go-humanize",
+    "Version": "v1.1.1-0.20261211012758-d52b465e55e7",
+    "Source": "ordinals.go:8",
+    "Requires": "x==-1 || x==1",
+    "Ensures": "(x==-1 \u0026\u0026 result==\"-1st\") || (x==1 \u0026\u0026 result==\"1st\")",
+    "Go": {
+      "MinusOne": "-1th",
+      "VerifyHit": true,
+      "ControlHit": true,
+      "Runs": 2,
+      "Violations": 1,
+      "FirstBad": [
+        -1
+      ],
+      "FirstGood": [
+        1
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/dustin/go-humanize.Ordinal",
+      "Status": "FAILED",
+      "Reason": "proof:ensures (x==-1 \u0026\u0026 result==\"-1st\") || (x==1 \u0026\u0026 result==\"1st\")",
+      "Inputs": {
+        "x": "-1"
+      }
+    },
+    "Control": {
+      "Function": "github.com/dustin/go-humanize.Ordinal",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((x==-1 \u0026\u0026 result==\"-1st\") || (x==1 \u0026\u0026 result==\"1st\"))",
+      "Inputs": {
+        "x": "1"
+      }
+    }
+  },
+  {
+    "Module": "github.com/dustin/go-humanize",
+    "Version": "v1.1.1-0.20261211012931-40bf541cde25",
+    "Source": "ordinals.go:9",
+    "Requires": "x==-1 || x==1",
+    "Ensures": "(x==-1 \u0026\u0026 result==\"-1st\") || (x==1 \u0026\u0026 result==\"1st\")",
+    "Go": {
+      "MinusOne": "-1st",
+      "ControlHit": true,
+      "Runs": 2,
+      "Violations": 0,
+      "FirstGood": [
+        -1
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/dustin/go-humanize.Ordinal",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/dustin/go-humanize.Ordinal",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((x==-1 \u0026\u0026 result==\"-1st\") || (x==1 \u0026\u0026 result==\"1st\"))",
+      "Inputs": {
+        "x": "1"
+      }
+    }
+  },
+  {
+    "Module": "github.com/shopspring/decimal",
+    "Version": "v1.4.0",
+    "Source": "decimal.go:1288",
+    "Requires": "",
+    "Ensures": "result\u003e=0 \u0026\u0026 (result==n || result== -n)",
+    "Go": {
+      "Differences": [
+        {
+          "Args": [
+            -2147483648
+          ],
+          "Got": -2147483648,
+          "Want": 2147483648
+        }
+      ],
+      "AutomaticReplay": {
+        "Args": [
+          -2147483648
+        ],
+        "Got": -2147483648,
+        "Want": 2147483648
+      },
+      "DecimalNew1MinInt32IsInteger": true,
+      "VerifyHit": true,
+      "ControlHit": true,
+      "Runs": 133121,
+      "Violations": 1,
+      "FirstBad": [
+        -2147483648
+      ],
+      "FirstGood": [
+        -65536
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/shopspring/decimal.abs",
+      "Status": "FAILED",
+      "Reason": "decimal.go:1291:10 overflow int32",
+      "Inputs": {
+        "n": "-2147483648"
+      }
+    },
+    "Control": {
+      "Function": "github.com/shopspring/decimal.abs",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result\u003e=0 \u0026\u0026 (result==n || result== -n))",
+      "Inputs": {
+        "n": "1"
+      }
+    },
+    "Automatic": {
+      "Function": "github.com/shopspring/decimal.abs",
+      "Status": "FAILED",
+      "Reason": "decimal.go:1290:10 overflow int32",
+      "Inputs": {
+        "n": "-2147483648"
+      }
+    }
+  },
+  {
+    "Module": "gonum.org/v1/gonum",
+    "Version": "v0.16.0",
+    "Source": "stat/combin/combin.go:29",
+    "Requires": "n\u003e=3037000495 \u0026\u0026 n\u003c=3037000510 \u0026\u0026 k==2",
+    "Ensures": "2*result==n*(n-1)",
+    "Go": {
+      "Differences": [
+        {
+          "Args": [
+            3037000501,
+            2
+          ],
+          "Got": -4611686016836150558,
+          "Want": 4611686020018625250
+        },
+        {
+          "Args": [
+            3037000502,
+            2
+          ],
+          "Got": -4611686013799150057,
+          "Want": 4611686023055625751
+        },
+        {
+          "Args": [
+            3037000503,
+            2
+          ],
+          "Got": -4611686010762149555,
+          "Want": 4611686026092626253
+        },
+        {
+          "Args": [
+            3037000504,
+            2
+          ],
+          "Got": -4611686007725149052,
+          "Want": 4611686029129626756
+        },
+        {
+          "Args": [
+            3037000505,
+            2
+          ],
+          "Got": -4611686004688148548,
+          "Want": 4611686032166627260
+        },
+        {
+          "Args": [
+            3037000506,
+            2
+          ],
+          "Got": -4611686001651148043,
+          "Want": 4611686035203627765
+        },
+        {
+          "Args": [
+            3037000507,
+            2
+          ],
+          "Got": -4611685998614147537,
+          "Want": 4611686038240628271
+        },
+        {
+          "Args": [
+            3037000508,
+            2
+          ],
+          "Got": -4611685995577147030,
+          "Want": 4611686041277628778
+        },
+        {
+          "Args": [
+            3037000509,
+            2
+          ],
+          "Got": -4611685992540146522,
+          "Want": 4611686044314629286
+        },
+        {
+          "Args": [
+            3037000510,
+            2
+          ],
+          "Got": -4611685989503146013,
+          "Want": 4611686047351629795
+        }
+      ],
+      "AutomaticReplay": {
+        "Args": [
+          4294967294,
+          2
+        ],
+        "Got": -10737418237,
+        "Want": 9223372026117357571
+      },
+      "VerifyHit": true,
+      "ControlHit": true,
+      "Runs": 16,
+      "Violations": 10,
+      "FirstBad": [
+        3037000501,
+        2
+      ],
+      "FirstGood": [
+        3037000495,
+        2
+      ]
+    },
+    "Verify": {
+      "Function": "gonum.org/v1/gonum/stat/combin.Binomial",
+      "Status": "FAILED",
+      "Reason": "combin.go:44:7 overflow int",
+      "Inputs": {
+        "k": "2",
+        "n": "3037000501"
+      }
+    },
+    "Control": {
+      "Function": "gonum.org/v1/gonum/stat/combin.Binomial",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(2*result==n*(n-1))",
+      "Inputs": {
+        "k": "2",
+        "n": "3037000496"
+      }
+    },
+    "Automatic": {
+      "Function": "gonum.org/v1/gonum/stat/combin.Binomial",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "k": "2",
+        "n": "4294967294"
+      }
+    }
+  },
+  {
+    "Module": "gonum.org/v1/gonum",
+    "Version": "v0.16.0",
+    "Source": "stat/combin/combin.go:427",
+    "Requires": "n\u003e=2 \u0026\u0026 n\u003c=128 \u0026\u0026 k==2",
+    "Ensures": "result==n*(n-1)",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 127,
+      "Violations": 0,
+      "FirstGood": [
+        2,
+        2
+      ]
+    },
+    "Verify": {
+      "Function": "gonum.org/v1/gonum/stat/combin.NumPermutations",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "gonum.org/v1/gonum/stat/combin.NumPermutations",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==n*(n-1))",
+      "Inputs": {
+        "k": "2",
+        "n": "128"
+      }
+    }
+  },
+  {
+    "Module": "gonum.org/v1/gonum",
+    "Version": "v0.16.0",
+    "Source": "stat/combin/combin.go:306",
+    "Requires": "len(dims)==2 \u0026\u0026 dims[0]\u003e=1 \u0026\u0026 dims[0]\u003c=16 \u0026\u0026 dims[1]\u003e=1 \u0026\u0026 dims[1]\u003c=16",
+    "Ensures": "result==dims[0]*dims[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        1,
+        1
+      ]
+    },
+    "Verify": {
+      "Function": "gonum.org/v1/gonum/stat/combin.Card",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "gonum.org/v1/gonum/stat/combin.Card",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==dims[0]*dims[1])",
+      "Inputs": {
+        "cap(dims)": "2",
+        "dims[0]": "1",
+        "dims[1]": "1",
+        "len(dims)": "2",
+        "nil(dims)": "false"
+      }
+    }
+  },
+  {
+    "Module": "gonum.org/v1/gonum",
+    "Version": "v0.16.0",
+    "Source": "stat/combin/combin.go:359",
+    "Requires": "len(dims)==2 \u0026\u0026 len(sub)==2 \u0026\u0026 dims[0]==4 \u0026\u0026 dims[1]==5 \u0026\u0026 sub[0]\u003e=0 \u0026\u0026 sub[0]\u003c4 \u0026\u0026 sub[1]\u003e=0 \u0026\u0026 sub[1]\u003c5",
+    "Ensures": "result==sub[0]*5+sub[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 20,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "gonum.org/v1/gonum/stat/combin.IdxFor",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "gonum.org/v1/gonum/stat/combin.IdxFor",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==sub[0]*5+sub[1])",
+      "Inputs": {
+        "cap(dims)": "2",
+        "cap(sub)": "2",
+        "dims[0]": "4",
+        "dims[1]": "5",
+        "len(dims)": "2",
+        "len(sub)": "2",
+        "nil(dims)": "false",
+        "nil(sub)": "false",
+        "sub[0]": "0",
+        "sub[1]": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:71",
+    "Requires": "",
+    "Ensures": "(result==value_0 || result==value_1) \u0026\u0026 result\u003c=value_0 \u0026\u0026 result\u003c=value_1",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Min",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Min",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value_0 || result==value_1) \u0026\u0026 result\u003c=value_0 \u0026\u0026 result\u003c=value_1)",
+      "Inputs": {
+        "value_0": "0",
+        "value_1": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:98",
+    "Requires": "",
+    "Ensures": "(result==value_0 || result==value_1) \u0026\u0026 result\u003e=value_0 \u0026\u0026 result\u003e=value_1",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Max",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Max",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value_0 || result==value_1) \u0026\u0026 result\u003e=value_0 \u0026\u0026 result\u003e=value_1)",
+      "Inputs": {
+        "value_0": "0",
+        "value_1": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:78",
+    "Requires": "len(values)==1",
+    "Ensures": "(result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Mins",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Mins",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0])",
+      "Inputs": {
+        "cap(values)": "1",
+        "len(values)": "1",
+        "nil(values)": "false",
+        "value": "0",
+        "values[0]": "76"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:105",
+    "Requires": "len(values)==1",
+    "Ensures": "(result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Maxs",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.Maxs",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0])",
+      "Inputs": {
+        "cap(values)": "1",
+        "len(values)": "1",
+        "nil(values)": "false",
+        "value": "0",
+        "values[0]": "-1"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:87",
+    "Requires": "len(values)==2",
+    "Ensures": "(result==values[0] || result==values[1]) \u0026\u0026 result\u003c=values[0] \u0026\u0026 result\u003c=values[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.MinSlice",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.MinSlice",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0])",
+      "Inputs": {
+        "cap(values)": "2",
+        "len(values)": "2",
+        "nil(values)": "false",
+        "values[0]": "-2",
+        "values[1]": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "i8/i8.go:114",
+    "Requires": "len(values)==2",
+    "Ensures": "(result==values[0] || result==values[1]) \u0026\u0026 result\u003e=values[0] \u0026\u0026 result\u003e=values[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        -128,
+        -128
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.MaxSlice",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/i8.MaxSlice",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0])",
+      "Inputs": {
+        "cap(values)": "2",
+        "len(values)": "2",
+        "nil(values)": "false",
+        "values[0]": "77",
+        "values[1]": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:54",
+    "Requires": "",
+    "Ensures": "(result==value_0 || result==value_1) \u0026\u0026 result\u003c=value_0 \u0026\u0026 result\u003c=value_1",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Min",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Min",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value_0 || result==value_1) \u0026\u0026 result\u003c=value_0 \u0026\u0026 result\u003c=value_1)",
+      "Inputs": {
+        "value_0": "0",
+        "value_1": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:81",
+    "Requires": "",
+    "Ensures": "(result==value_0 || result==value_1) \u0026\u0026 result\u003e=value_0 \u0026\u0026 result\u003e=value_1",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Max",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Max",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value_0 || result==value_1) \u0026\u0026 result\u003e=value_0 \u0026\u0026 result\u003e=value_1)",
+      "Inputs": {
+        "value_0": "0",
+        "value_1": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:61",
+    "Requires": "len(values)==1",
+    "Ensures": "(result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Mins",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Mins",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0])",
+      "Inputs": {
+        "cap(values)": "1",
+        "len(values)": "1",
+        "nil(values)": "false",
+        "value": "0",
+        "values[0]": "146"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:88",
+    "Requires": "len(values)==1",
+    "Ensures": "(result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Maxs",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.Maxs",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0])",
+      "Inputs": {
+        "cap(values)": "1",
+        "len(values)": "1",
+        "nil(values)": "false",
+        "value": "189",
+        "values[0]": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:70",
+    "Requires": "len(values)==2",
+    "Ensures": "(result==values[0] || result==values[1]) \u0026\u0026 result\u003c=values[0] \u0026\u0026 result\u003c=values[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.MinSlice",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.MinSlice",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003c=value \u0026\u0026 result\u003c=values[0])",
+      "Inputs": {
+        "cap(values)": "2",
+        "len(values)": "2",
+        "nil(values)": "false",
+        "values[0]": "0",
+        "values[1]": "234"
+      }
+    }
+  },
+  {
+    "Module": "github.com/adam-lavrik/go-imath",
+    "Version": "v0.0.0-20210910152346-265a42a96f0b",
+    "Source": "u8/u8.go:97",
+    "Requires": "len(values)==2",
+    "Ensures": "(result==values[0] || result==values[1]) \u0026\u0026 result\u003e=values[0] \u0026\u0026 result\u003e=values[1]",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 65536,
+      "Violations": 0,
+      "FirstGood": [
+        0,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.MaxSlice",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/adam-lavrik/go-imath/u8.MaxSlice",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !((result==value || result==values[0]) \u0026\u0026 result\u003e=value \u0026\u0026 result\u003e=values[0])",
+      "Inputs": {
+        "cap(values)": "2",
+        "len(values)": "2",
+        "nil(values)": "false",
+        "values[0]": "253",
+        "values[1]": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/chzyer/readline",
+    "Version": "v1.5.1",
+    "Source": "utils.go:234",
+    "Requires": "screenWidth==80 \u0026\u0026 w\u003e=0 \u0026\u0026 w\u003c=4095",
+    "Ensures": "80*result\u003e=w \u0026\u0026 80*result\u003cw+80",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 4096,
+      "Violations": 0,
+      "FirstGood": [
+        80,
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/chzyer/readline.LineCount",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/chzyer/readline.LineCount",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(80*result\u003e=w \u0026\u0026 80*result\u003cw+80)",
+      "Inputs": {
+        "screenWidth": "80",
+        "w": "4095"
+      }
+    }
+  },
+  {
+    "Module": "github.com/chzyer/readline",
+    "Version": "v1.5.1",
+    "Source": "utils.go:97",
+    "Requires": "key\u003e=0 \u0026\u0026 key\u003c=126",
+    "Ensures": "result==(key\u003e=32)",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 127,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/chzyer/readline.IsPrintable",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/chzyer/readline.IsPrintable",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==(key\u003e=32))",
+      "Inputs": {
+        "key": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/chzyer/readline",
+    "Version": "v1.5.1",
+    "Source": "utils.go:242",
+    "Requires": "i\u003e=0 \u0026\u0026 i\u003c=127",
+    "Ensures": "result==!((i\u003e=65 \u0026\u0026 i\u003c=90)||(i\u003e=97 \u0026\u0026 i\u003c=122)||(i\u003e=48 \u0026\u0026 i\u003c=57))",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 128,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/chzyer/readline.IsWordBreak",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/chzyer/readline.IsWordBreak",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==!((i\u003e=65 \u0026\u0026 i\u003c=90)||(i\u003e=97 \u0026\u0026 i\u003c=122)||(i\u003e=48 \u0026\u0026 i\u003c=57)))",
+      "Inputs": {
+        "i": "123"
+      }
+    }
+  },
+  {
+    "Module": "github.com/russross/blackfriday/v2",
+    "Version": "v2.0.1",
+    "Source": "markdown.go:815",
+    "Requires": "",
+    "Ensures": "result==(c==32 || (c\u003e=9 \u0026\u0026 c\u003c=13))",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/russross/blackfriday/v2.isspace",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/russross/blackfriday/v2.isspace",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==(c==32 || c==9))",
+      "Inputs": {
+        "c": "8"
+      }
+    }
+  },
+  {
+    "Module": "github.com/russross/blackfriday/v2",
+    "Version": "v2.0.1",
+    "Source": "markdown.go:820",
+    "Requires": "",
+    "Ensures": "result==(c==32 || c==9)",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/russross/blackfriday/v2.ishorizontalspace",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/russross/blackfriday/v2.ishorizontalspace",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==(c==32 || c==9))",
+      "Inputs": {
+        "c": "0"
+      }
+    }
+  },
+  {
+    "Module": "github.com/russross/blackfriday/v2",
+    "Version": "v2.0.1",
+    "Source": "markdown.go:825",
+    "Requires": "",
+    "Ensures": "result==(c\u003e=10 \u0026\u0026 c\u003c=13)",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/russross/blackfriday/v2.isverticalspace",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/russross/blackfriday/v2.isverticalspace",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==(c\u003e=10 \u0026\u0026 c\u003c=13))",
+      "Inputs": {
+        "c": "14"
+      }
+    }
+  },
+  {
+    "Module": "github.com/russross/blackfriday/v2",
+    "Version": "v2.0.1",
+    "Source": "markdown.go:830",
+    "Requires": "",
+    "Ensures": "result==((c\u003e=65 \u0026\u0026 c\u003c=90)||(c\u003e=97 \u0026\u0026 c\u003c=122))",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/russross/blackfriday/v2.isletter",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/russross/blackfriday/v2.isletter",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==((c\u003e=65 \u0026\u0026 c\u003c=90)||(c\u003e=97 \u0026\u0026 c\u003c=122)))",
+      "Inputs": {
+        "c": "123"
+      }
+    }
+  },
+  {
+    "Module": "github.com/russross/blackfriday/v2",
+    "Version": "v2.0.1",
+    "Source": "markdown.go:836",
+    "Requires": "",
+    "Ensures": "result==((c\u003e=48 \u0026\u0026 c\u003c=57)||(c\u003e=65 \u0026\u0026 c\u003c=90)||(c\u003e=97 \u0026\u0026 c\u003c=122))",
+    "Go": {
+      "ControlHit": true,
+      "Runs": 256,
+      "Violations": 0,
+      "FirstGood": [
+        0
+      ]
+    },
+    "Verify": {
+      "Function": "github.com/russross/blackfriday/v2.isalnum",
+      "Status": "VERIFIED"
+    },
+    "Control": {
+      "Function": "github.com/russross/blackfriday/v2.isalnum",
+      "Status": "FAILED",
+      "Reason": "proof:ensures !(result==((c\u003e=65 \u0026\u0026 c\u003c=90)||(c\u003e=97 \u0026\u0026 c\u003c=122)))",
+      "Inputs": {
+        "c": "58"
+      }
+    }
+  }
+]
