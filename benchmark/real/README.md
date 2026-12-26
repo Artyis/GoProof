@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json)
 
 # GoProof on six Go libraries
 
@@ -46,6 +46,14 @@ For multiplication in loops, an extra search tries at most two iterations and in
 
 With default settings, if a product loop reaches the unrolling limit, GoProof searches up to 32 iterations with integer inputs in [−32, 32]. This search can find an overflow, never prove safety. On the original Gonum v0.16.0 code without contracts, it found `a=29`. The harness replays that input and checks the boundary against `math/big` on amd64. `20!` fits in int64. `21!` returns −4249290049419214848 instead of 51090942171709440000. This is a representation limit. The replay is separate from the 27 JSON cases. On `stat/combin`, `goproof scan .` checked 3 functions and skipped 27.
 
+### Gonum stat/combin · 36.3
+
+On Linux amd64 with Gonum v0.16.0, `scan .` selected 3 of 30 functions. With no manual contracts, `scan -extended .` selected all 30. Among the 27 additions, eight reached an overflow, one proved `result >= 0` for `sortInts.Len`, and 18 remained `UNKNOWN`.
+
+The 11 `FAILED` results cover five overflow sites and six direct callers. The two new sites are `Card([MaxInt, 2])` returning −2 and `IdxFor([MaxInt−1, 1], [MaxInt, 2])` returning −3. Both exact results exceed MaxInt. Counting each caller as a separate defect would overstate the impact.
+
+[Small inputs](testdata/grid_test.go) exercised 83.9% of statements in the original package. [Witness replay](testdata/replay_test.go) compares arithmetic with `math/big` and stops callers immediately after size calculation, before allocation. The two-element slice search can only produce counterexamples. Expect exit code 2 with `UNKNOWN`.
+
 ### humanize.Ordinal(-1)
 
 For x ∈ {−1, 1}, GoProof now models `strconv.Itoa` and the literal suffix. It reports FAILED at −1 before the fix (`-1th`) and VERIFIED after (`-1st`). The four remaining cases are MinSlice and MaxSlice on two-element i8 and u8 slices. Passing a slice with `xs...` now preserves the backing storage and offset.
@@ -63,6 +71,7 @@ go build -o .goproof/goproof .
 .goproof/goproof doctor
 go run ./benchmark -bin .goproof/goproof -max-unknown 0 -cvc5 cvc5
 go run ./benchmark/real -bin .goproof/goproof -unroll 3 -cvc5 cvc5 -out .goproof/real.json
+go run ./benchmark/real -bin .goproof/goproof -gonum-out .goproof/gonum.json
 ```
 
 All 27 negated controls failed as expected. Native checks confirmed all three contract failures and all three automatic overflow witnesses, and contradicted none of the 24 proofs. The original 925,607 checks include 12 differing inputs across three cases. Automatic replays are separate. This does not estimate overall accuracy. The report uses three loop unfoldings. Timeout behavior and witnesses can vary.

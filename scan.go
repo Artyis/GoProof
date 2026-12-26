@@ -38,6 +38,7 @@ type finding struct {
 	Line int    `json:"line,omitempty"`
 }
 type scanReport struct {
+	Extended bool           `json:"extended,omitempty"`
 	Baseline *comparison    `json:"baseline,omitempty"`
 	Error    string         `json:"error,omitempty"`
 	Schema   string         `json:"schema"`
@@ -116,6 +117,9 @@ func (s scanReport) print(w io.Writer, patterns []string) {
 			}
 			if r.Auto != nil {
 				fmt.Fprintf(w, "  [%s]", r.Auto.Scope)
+				if r.Auto.Via != "" {
+					fmt.Fprint(w, " via ", r.Auto.Via)
+				}
 			}
 			fmt.Fprintln(w)
 			if r.Reason != "" {
@@ -137,11 +141,15 @@ func (s scanReport) print(w io.Writer, patterns []string) {
 			}
 		}
 	}
+	extra := ""
+	if s.Extended {
+		extra = " -extended"
+	}
 	if shown < len(s.Results) && s.Baseline == nil {
-		fmt.Fprintln(w, "\nAll results: goproof scan -json", packageArgs(patterns))
+		fmt.Fprintln(w, "\nAll results: goproof scan -json"+extra, packageArgs(patterns))
 	}
 	if first != "" {
-		fmt.Fprintf(w, "Inspect: goproof verify -auto -http -func '%s' %s\n", first, packageArgs(patterns))
+		fmt.Fprintf(w, "Inspect: goproof verify -auto -http%s -func '%s' %s\n", extra, first, packageArgs(patterns))
 	}
 	if s.Checked == 0 && len(s.Results) > 0 && s.Results[0].Function != "environment" {
 		fmt.Fprintln(w, "No functions checked. Run go list ./... and check the package selection.")
@@ -151,6 +159,10 @@ func (s scanReport) print(w io.Writer, patterns []string) {
 	}
 	if s.Counts["FAILED"] > 0 {
 		fmt.Fprintln(w, "Review the inputs and caller assumptions before treating a counterexample as a production bug.")
+	}
+	if s.Extended {
+		fmt.Fprintln(w, "Extended safety checks include methods and non-scalar signatures. UNKNOWN is inconclusive.")
+		return
 	}
 	fmt.Fprintln(w, "Scope: explicit contracts, scalar helpers and named HTTP handlers (query values up to 20 bytes).")
 }
@@ -166,6 +178,7 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 	writePath := fs.String("write-baseline", "", "record existing FAILED findings in a new file")
 	sarifPath := fs.String("sarif", "", "create a new SARIF 2.1.0 report")
 	generate := fs.Bool("generate-tests", false, "write regression tests for supported scalar counterexamples")
+	extended := fs.Bool("extended", false, "also analyze methods and non-scalar signatures for safety")
 	jsonMode := fs.Bool("json", false, "emit all results with file names and line numbers")
 	z3 := fs.String("z3", defaultZ3(), "Z3 executable")
 	jobs := fs.Int("j", min(4, runtime.GOMAXPROCS(0)), "parallel workers")
@@ -220,15 +233,20 @@ func scanCLI(args []string, out, stderr io.Writer) int {
 	if problem != "" {
 		rows = []result{{Function: "environment", Status: "UNKNOWN", Reason: problem}}
 	} else {
-		o := options{mode: "verify", solver: *z3, timeout: 5 * time.Second, jobs: *jobs, auto: true, http: true, unroll: 16, skipped: &skipped}
+		o := options{mode: "verify", solver: *z3, timeout: 5 * time.Second, jobs: *jobs, auto: true, extended: *extended, http: true, unroll: 16, skipped: &skipped}
 		if terminal(stderr) && !*jsonMode {
 			fmt.Fprintln(stderr, "Scanning", packageArgs(patterns), "…")
 		}
 		rows = o.scan(patterns)
 	}
 	s := summarizeScan(rows, skipped)
+	s.Extended = *extended
 	if *readPath != "" || *writePath != "" {
-		if err := s.gate(patterns, *readPath, *writePath); err != nil {
+		selection := patterns
+		if s.Extended {
+			selection = append([]string{"-extended"}, patterns...)
+		}
+		if err := s.gate(selection, *readPath, *writePath); err != nil {
 			s.Error = err.Error()
 			s.ExitCode = 2
 			fmt.Fprintln(stderr, "baseline:", err)

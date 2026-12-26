@@ -10,7 +10,7 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [下载](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [使用指南](docs/guide.zh-CN.md) · [MITNC-1.0](LICENSE)
 
-[六个 Go 库 · 27 个契约与两个自动发现的溢出反例](benchmark/real/README.zh-CN.md)
+[六个 Go 库 · 27 个契约 · Gonum stat/combin 全部 30 个函数](benchmark/real/README.zh-CN.md)
 
 ## 为什么使用 GoProof
 
@@ -27,6 +27,8 @@ goproof scan .
 ```
 
 建议先扫描一个包。使用 `goproof scan ./...` 检查整个模块。退出码 1 表示发现违规，2 表示检查不完整或运行出错。
+
+从源码构建后，可用 `goproof scan -extended .` 检查方法和带切片参数的函数。请为此模式单独创建基线。
 
 [Windows · Homebrew · Docker · GitHub Actions · SARIF](docs/guide.zh-CN.md)
 

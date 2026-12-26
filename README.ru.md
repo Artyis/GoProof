@@ -10,7 +10,7 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Скачать](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [Руководство](docs/guide.ru.md) · [MITNC-1.0](LICENSE)
 
-[Шесть Go-библиотек · 27 контрактов и два автоматически найденных переполнения](benchmark/real/README.ru.md)
+[Шесть библиотек Go · 27 контрактов · все 30 функций Gonum stat/combin](benchmark/real/README.ru.md)
 
 ## Зачем это нужно
 
@@ -27,6 +27,8 @@ goproof scan .
 ```
 
 Начните с одного пакета. Для всего модуля используйте `goproof scan ./...`. Код 1 означает найденное нарушение, 2 — неполную проверку или ошибку.
+
+В сборке из исходников `goproof scan -extended .` добавляет методы и функции со срезами. Для этого режима нужен отдельный baseline.
 
 [Windows · Homebrew · Docker · GitHub Actions · SARIF](docs/guide.ru.md)
 

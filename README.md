@@ -10,7 +10,7 @@ Add contracts to critical functions and GoProof will use Z3 to check whether the
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [Downloads](https://github.com/Artyis/GoProof/releases/tag/v0.3.0) · [Guide](docs/guide.md) · [MITNC-1.0](LICENSE)
 
-[Six Go libraries · 27 contracts and two automatic overflow witnesses](benchmark/real/README.md)
+[Six Go libraries · 27 contracts · all 30 Gonum stat/combin functions](benchmark/real/README.md)
 
 ## Why use it?
 
@@ -27,6 +27,8 @@ goproof scan .
 ```
 
 Start with one package. Use `goproof scan ./...` for the whole module. Exit 1 indicates a failure, 2 an incomplete scan or error.
+
+In a source build, `goproof scan -extended .` adds methods and functions with slice parameters. Record a separate baseline for this mode.
 
 [Windows · Homebrew · Docker · GitHub Actions · SARIF](docs/guide.md)
 

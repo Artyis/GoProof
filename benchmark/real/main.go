@@ -62,7 +62,7 @@ func run(dir, bin string, args ...string) []byte {
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=")
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
-	if err != nil && !(args[0] == "verify" && cmd.ProcessState != nil && (cmd.ProcessState.ExitCode() == 1 || cmd.ProcessState.ExitCode() == 2)) {
+	if err != nil && !((args[0] == "verify" || args[0] == "scan") && cmd.ProcessState != nil && (cmd.ProcessState.ExitCode() == 1 || cmd.ProcessState.ExitCode() == 2)) {
 		fmt.Fprintf(os.Stderr, "%s", out)
 		must(err)
 	}
@@ -318,6 +318,7 @@ func check(bin, cross string, p target, limit int) []row {
 }
 func main() {
 	bin := flag.String("bin", "./goproof", "Verify executable")
+	gonumOut := flag.String("gonum-out", "", "run only the extended Gonum experiment and write its JSON report")
 	out := flag.String("out", ".goproof/real.json", "output file")
 	cross := flag.String("cvc5", "", "optional second solver")
 	limit := flag.Int("unroll", 0, "optional Verify loop unfolding limit")
@@ -327,6 +328,15 @@ func main() {
 	}
 	exe, err := filepath.Abs(*bin)
 	must(err)
+	if *gonumOut != "" {
+		for _, p := range projects {
+			if p.pkg == "combin" {
+				checkCombin(exe, *gonumOut, p)
+				return
+			}
+		}
+		panic("missing combin target")
+	}
 	var rows []row
 	falseProofs, badWitness := 0, 0
 	counts := map[string]int{}

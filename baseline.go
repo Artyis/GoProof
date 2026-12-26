@@ -42,6 +42,9 @@ func failureKey(f finding, files map[string]*ast.File, fs *token.FileSet) (basel
 	reason, scope, site := f.Reason, "", ""
 	if f.Auto != nil {
 		scope = f.Auto.Scope
+		if f.Auto.Via != "" {
+			scope += " via " + f.Auto.Via
+		}
 	}
 	if m := sitePrefix.FindStringSubmatch(reason); m != nil {
 		reason = m[4]

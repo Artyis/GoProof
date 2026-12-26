@@ -25,6 +25,7 @@ type options struct {
 	probeFile  string
 	http       bool
 	auto       bool
+	extended   bool
 	unroll     int
 	plan       *proofPlan
 	jobs       int
@@ -219,7 +220,7 @@ func (o options) scanLoaded(pkgs []*packages.Package, sources *snapshot) []resul
 					})
 					continue
 				}
-				if o.auto && len(cs) == 0 && autoEligible(p, f) {
+				if o.auto && len(cs) == 0 && (autoEligible(p, f) || o.extended && f.Body != nil && f.Name.Name != "_" && f.Name.Name != "init") {
 					slot := len(out)
 					out = append(out, result{})
 					tasks = append(tasks, func() {
@@ -390,6 +391,7 @@ func main() {
 		fs.StringVar(&o.deps, "deps", "", "comma-separated import paths of additional dependencies to type-check from source")
 		fs.BoolVar(&o.http, "http", false, "check net/http handlers with query values up to 20 bytes")
 		fs.StringVar(&o.probeFile, "http-cases", "", "execute trusted package tests for JSON cases with -http (runs project code)")
+		fs.BoolVar(&o.extended, "extended", false, "include additional signatures in automatic safety analysis (implies -auto)")
 		fs.BoolVar(&o.auto, "auto", false, "check unannotated scalar helpers and infer proved postconditions without assumptions")
 		fs.IntVar(&o.unroll, "unroll", 16, "loop unfolding limit without an invariant (1..16, shorter limits bypass cache)")
 	}
@@ -419,6 +421,7 @@ func main() {
 	if err := fs.Parse(os.Args[2:]); err != nil {
 		os.Exit(2)
 	}
+	o.auto = o.auto || o.extended
 	if o.mode == "verify" && (o.unroll < 1 || o.unroll > 16) {
 		fmt.Fprintln(os.Stderr, "-unroll must be between 1 and 16")
 		os.Exit(2)

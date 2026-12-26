@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json)
 
 # GoProof 实测六个 Go 库
 
@@ -46,6 +46,14 @@ Binomial differences: 10/16
 
 默认设置下，含乘法的循环达到展开上限后，GoProof 会在整数输入范围 [−32, 32] 内额外搜索最多 32 次迭代。该搜索只能发现溢出，不能证明安全性。在没有契约的 Gonum v0.16.0 原始代码中找到了 `a=29`。工具在 amd64 上重放该输入并用 `math/big` 检查边界。`20!` 可用 int64 表示，`21!` 返回 −4249290049419214848，精确值为 51090942171709440000。这是位宽限制。此检查独立于 JSON 中的 27 个用例。 在 `stat/combin` 中，`goproof scan .` 检查了 3 个函数，跳过了 27 个。
 
+### Gonum stat/combin · 36.3
+
+在 Linux amd64 上，Gonum v0.16.0 的 30 个函数中，默认的 `scan .` 选中 3 个。无需手写契约，`scan -extended .` 选中全部 30 个。新增的 27 个函数中，8 个可触发溢出，`sortInts.Len` 已证明满足 `result >= 0`，其余 18 个仍为 `UNKNOWN`。
+
+11 个 `FAILED` 对应 5 处溢出和 6 个直接调用者。新增的两处是 `Card([MaxInt, 2])` 返回 −2 和 `IdxFor([MaxInt−1, 1], [MaxInt, 2])` 返回 −3。两者的精确结果均超过 MaxInt，不能算作 11 个独立缺陷。
+
+[小规模输入测试](testdata/grid_test.go) 覆盖原始包 83.9% 的语句。[反例回放](testdata/replay_test.go) 将结果与 `math/big` 比较，并在计算大小后、分配内存前停止调用者。长度为 2 的切片搜索仅用于寻找反例。出现 `UNKNOWN` 时，预期退出码为 2。
+
 ### humanize.Ordinal(-1)
 
 对于 x ∈ {−1, 1}，GoProof 现在能建模 `strconv.Itoa` 和字面量后缀。修复前在 −1 处得到 FAILED（`-1th`），修复后得到 VERIFIED（`-1st`）。其余四个案例为 i8 和 u8 双元素切片上的 MinSlice 和 MaxSlice。`xs...` 保留底层数组和偏移量。
@@ -63,6 +71,7 @@ go build -o .goproof/goproof .
 .goproof/goproof doctor
 go run ./benchmark -bin .goproof/goproof -max-unknown 0 -cvc5 cvc5
 go run ./benchmark/real -bin .goproof/goproof -unroll 3 -cvc5 cvc5 -out .goproof/real.json
+go run ./benchmark/real -bin .goproof/goproof -gonum-out .goproof/gonum.json
 ```
 
 27 个否定契约均按预期得到 FAILED。原生检查确认了三处违规和三个自动溢出反例，没有推翻任何一个证明。原来的 925607 次检查中，12 个输入差异对应三个案例。自动反例单独检查。这些数据不能代表整体准确率。本实验循环展开上限为三次，超时和反例可能变化。

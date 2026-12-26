@@ -16,6 +16,7 @@ import (
 
 // Generated properties never enter the signed policy, proof summaries or cache.
 type automaticReport struct {
+	Via       string   `json:"via,omitempty"`
 	Scope     string   `json:"scope"`
 	Contracts []string `json:"contracts,omitempty"`
 	Rejected  int      `json:"rejected"`
@@ -168,6 +169,9 @@ func (o options) autoVerify(p *packages.Package, f *ast.FuncDecl, name string) (
 	a := &automaticReport{Scope: "safety"}
 	r = result{Function: name, Auto: a}
 	defer recoverUnsupported(&r)
+	if o.extended && !autoEligible(p, f) {
+		return o.extendedSafety(p, f, name)
+	}
 	check := func(cs []clause) result {
 		x := verifyMode(p, f, name, cs, o.solver, o.timeout, nil, o.cross, false, o.plan)
 		x.Auto = a

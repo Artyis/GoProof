@@ -199,7 +199,7 @@ func verifyMode(pkg *packages.Package, f *ast.FuncDecl, name string, cs []clause
 		v.inputs[p.Name()] = x
 		// Prefer inputs whose individual magnitudes fit in half a word.
 		// Their product can overflow even when a subsequent division fits.
-		if v.plan != nil && v.plan.overflowOnly && !x.boolean {
+		if v.plan != nil && v.plan.overflowOnly && !x.boolean && x.data == nil {
 			bits := pkg.TypesSizes.Sizeof(p.Type()) * 4
 			limit := new(big.Int).Lsh(big.NewInt(1), uint(bits))
 			if v.plan.unroll > 16 {

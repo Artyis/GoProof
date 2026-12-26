@@ -113,3 +113,27 @@ func checkRealResults(t *testing.T, file string) {
 		t.Fatal(resolved, automatic)
 	}
 }
+
+func TestStage363Results(t *testing.T) {
+	b, err := os.ReadFile("results-stage36.3.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report combinReport
+	if err := json.Unmarshal(b, &report); err != nil {
+		t.Fatal(err)
+	}
+	if err := report.validate(); err != nil {
+		t.Fatal(err)
+	}
+	for i, x := range report.Results {
+		if x.Auto.Via != "" {
+			report.Results[i].Auto.Via = x.Function
+			if report.validate() == nil {
+				t.Fatal("accepted circular witness")
+			}
+			return
+		}
+	}
+	t.Fatal("no forwarded witness")
+}
