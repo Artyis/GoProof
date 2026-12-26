@@ -262,8 +262,8 @@ func (v *engine) inlineAssign(n *ast.CallExpr, s state, resume func(state), lhs 
 			delete(v.active, fn)
 			for i, dst := range lhs {
 				y := end.vars[sig.Results().At(i)]
-				if y.data != nil || y.term == "" {
-					reject("expected scalar assignment result")
+				if !transferable(y, sig.Results().At(i).Type(), caller) {
+					reject("unsupported escaping storage")
 				}
 				v.write(dst, y, &caller)
 			}
@@ -310,11 +310,71 @@ func (v *engine) assignmentCall(c *ast.CallExpr, a *ast.AssignStmt) bool {
 	}
 	switch f := c.Fun.(type) {
 	case *ast.Ident:
-		_, ok := v.pkg.TypesInfo.ObjectOf(f).(*types.Func)
-		return ok && len(a.Lhs) > 1
+		fn, ok := v.pkg.TypesInfo.ObjectOf(f).(*types.Func)
+		if !ok {
+			return false
+		}
+		if len(a.Lhs) > 1 {
+			return true
+		}
+		out := fn.Signature().Results()
+		return fn.Pkg() == v.pkg.Types && out.Len() == 1 && referenceResult(out.At(0).Type())
 	case *ast.SelectorExpr:
 		sel := v.pkg.TypesInfo.Selections[f]
 		return sel != nil && sel.Kind() == types.MethodVal
 	}
 	return false
+}
+
+// Limit returned references to slices and flat iterator records. A pointer
+// into a named callee local cannot be reused across invocations.
+func referenceResult(t types.Type) bool {
+	switch b := t.Underlying().(type) {
+	case *types.Slice:
+		return scalarType(b.Elem())
+	case *types.Pointer:
+		st, ok := b.Elem().Underlying().(*types.Struct)
+		if !ok {
+			return false
+		}
+		for f := range st.Fields() {
+			if sl, ok := f.Type().Underlying().(*types.Slice); ok && scalarType(sl.Elem()) {
+				continue
+			}
+			if !scalarType(f.Type()) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+func transferable(x value, t types.Type, s state) bool {
+	if x.data == nil {
+		return x.term != ""
+	}
+	if !referenceResult(t) || len(x.data.projection) != 0 {
+		return false
+	}
+	if x.data.cell == nil {
+		return x.data.nilFlag == "true" && x.data.elem != nil
+	}
+	obj, ok := s.vars[x.data.cell]
+	if !ok || obj.data == nil {
+		return false
+	}
+	if _, ok := t.Underlying().(*types.Slice); ok {
+		return obj.data.array != ""
+	}
+	if obj.data.fields == nil {
+		return false
+	}
+	for _, f := range obj.data.fields {
+		if f.data != nil && f.data.cell != nil {
+			if _, ok := s.vars[f.data.cell]; !ok {
+				return false
+			}
+		}
+	}
+	return true
 }

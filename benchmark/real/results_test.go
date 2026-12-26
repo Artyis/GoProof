@@ -175,3 +175,37 @@ func TestStage364Results(t *testing.T) {
 		}
 	}
 }
+
+func TestStage365Results(t *testing.T) {
+	var old, next combinReport
+	for stage, r := range map[int]*combinReport{364: &old, 365: &next} {
+		file := "results-stage36.4.json"
+		if stage == 365 {
+			file = "results-stage36.5.json"
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(b, r); err != nil {
+			t.Fatal(err)
+		}
+		if err = r.validate(stage); err != nil {
+			t.Fatal(err)
+		}
+	}
+	added := map[string]string{"CombinationIndex": "Binomial", "PermutationIndex": "factorial", "equalPermutationIndex": "factorial", "indexToEqualPermutation": "factorial"}
+	for i, x := range next.Results {
+		prev := old.Results[i]
+		if x.Function != prev.Function || x.Line != prev.Line {
+			t.Fatal(x.Function)
+		}
+		if via, ok := added[strings.TrimPrefix(x.Function, next.Module+".")]; ok {
+			if prev.Status != "UNKNOWN" || x.Status != "FAILED" || x.Auto.Via != next.Module+"."+via {
+				t.Fatal(x)
+			}
+		} else if x.Status != prev.Status || x.Auto.Via != prev.Auto.Via {
+			t.Fatal(x)
+		}
+	}
+}

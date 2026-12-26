@@ -17,7 +17,7 @@ func TestStage364(t *testing.T) {
 		{"overlapMutant", "FAILED", "ensures", `func F()bool{a:=[]int{1,2,3,4};copy(a[1:],a);return a[3]==1}`},
 		{"bool", "VERIFIED", "", `func F()bool{a:=[]bool{true,false,true};copy(a,a[1:]);return !a[0]&&a[1]}`},
 		{"nil", "VERIFIED", "", `func F()bool{var a []int;b:=[]int{1};n:=copy(b,a);return n==0&&b[0]==1}`},
-		{"separateInputs", "UNKNOWN", "alias", `func F(a,b []int)bool{copy(a,b);return true}`},
+		{"separateInputs", "UNKNOWN", "budget", `func F(a,b []int)bool{copy(a,b);return true}`},
 		{"callerStorage", "UNKNOWN", "side effect", `func F()bool{a:=make([]int,1);return counts(a)==1&&a[0]==0}
 func counts(a []int)int{return copy(a,[]int{1})}`},
 		{"returnCount", "VERIFIED", "", `func F()bool{a:=make([]int,2);return counts(a)==2}

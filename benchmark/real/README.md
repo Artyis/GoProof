@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json) · [Gonum 36.5 JSON](results-stage36.5.json)
 
 # GoProof on six Go libraries
 
@@ -61,6 +61,17 @@ On the same Gonum v0.16.0 (Linux amd64), three of the previous 18 unknowns produ
 `combin.SubFor(nil, 0, []int{1, math.MaxInt, 2})` panics on integer division by zero in the original package. The dimensions are positive and the index is zero. On 64-bit Go the product 18446744073709551614 wraps to −2. Dividing by MaxInt then sets the stride to zero. The [native test](testdata/grid_test.go) checks the panic. A second run records the intermediate stride and compares it with `math/big`.
 
 Native tests exercised 84.7% of statements, including writes to preallocated buffers. Checking a prefix through the first loop can expose an overflow. A proof requires the full function. Open cases include potentially overlapping inputs, generator state, external calls and analysis limits.
+
+### Gonum stat/combin · 36.5
+
+On Gonum v0.16.0 (Linux amd64), **11 of the previous 15 UNKNOWN remain** without manual contracts. The 30 functions yielded 1 VERIFIED, 18 FAILED and 11 UNKNOWN. The only proof is still nonnegative length in `sortInts.Len`. All 18 replays matched an overflow against `math/big`, covering six sites and 12 caller paths.
+
+* `CombinationIndex([]int{4294967292, 4294967293}, 4294967294, 2)` passes sorting and uniqueness checks and calls `Binomial(4294967294, 2)`.
+* For the identity permutation [0,…,29], `PermutationIndex` and `equalPermutationIndex` evaluate `factorial(29)`. So does `indexToEqualPermutation` with a 30-element buffer and index 0. The replay checks intermediate arithmetic. The final index can still be correct.
+
+GoProof follows a concrete SSA path to the exact callee and arguments. Search limits are 64 elements, two calls and 4,096 instructions per function. This search cannot produce VERIFIED. Symbolic checks model `sort.IntsAreSorted` up to 16 elements and account for overlapping `[]int` inputs. Witnesses requiring a shared memory layout remain UNKNOWN.
+
+A [separate test](testdata/grid_test.go) constructs `NewCartesianGenerator([]int{1,1,1})`, calls `Next()`, then changes the last two elements of the original slice to MaxInt and 2. Calling `Product(nil)` divides by zero. A detached copy avoids the panic. The automatic scan cannot yet reconstruct this sequence, so `Product` remains UNKNOWN. Other limits include method preconditions, loop branches, `math.Exp` and `math.Lgamma`. Native statement coverage was 84.7%.
 
 ### humanize.Ordinal(-1)
 

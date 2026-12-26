@@ -17,6 +17,9 @@ func (o options) extendedSafety(p *packages.Package, f *ast.FuncDecl, name strin
 	if hit, ok := o.sliceOverflow(p, f); ok {
 		return hit
 	}
+	if hit, ok := o.reachableOverflow(p, f, name); ok {
+		return hit
+	}
 	plan := *o.plan
 	if plan.unroll == 0 || plan.unroll > 3 {
 		plan.unroll = 3

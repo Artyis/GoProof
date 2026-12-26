@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json) · [Gonum 36.5 JSON](results-stage36.5.json)
 
 # GoProof 实测六个 Go 库
 
@@ -61,6 +61,17 @@ Binomial differences: 10/16
 在原始包中，`combin.SubFor(nil, 0, []int{1, math.MaxInt, 2})` 会触发整数除零异常。所有维度均为正，索引为零。在 64 位平台上，乘积 18446744073709551614 溢出为 −2，再除以 MaxInt 后步长变为零。[原生测试](testdata/grid_test.go) 验证该异常，第二次运行记录中间步长并用 `math/big` 核对。
 
 原生测试覆盖了 84.7% 的语句，包括写入预分配的缓冲区。分析至首个循环结束的代码前缀可用于发现溢出。证明需要分析完整函数。剩余限制包括输入切片可能重叠、生成器状态、外部调用和分析预算。
+
+### Gonum stat/combin · 36.5
+
+在 Gonum v0.16.0（Linux amd64）上，无需手写契约，**原来的 15 个 UNKNOWN 还剩 11 个**。30 个函数中有 1 个 VERIFIED、18 个 FAILED 和 11 个 UNKNOWN。唯一证明的性质仍是 `sortInts.Len` 的结果非负。18 个结果均已通过 Go 回放并与 `math/big` 对照，涉及 6 处溢出和 12 条调用路径。
+
+* `CombinationIndex([]int{4294967292, 4294967293}, 4294967294, 2)` 通过有序性和唯一性检查后调用 `Binomial(4294967294, 2)`。
+* 对于恒等排列 [0,…,29]，`PermutationIndex` 和 `equalPermutationIndex` 都会计算 `factorial(29)`。当缓冲区长度为 30、索引为 0 时，`indexToEqualPermutation` 也会执行同一计算。回放检查中间结果。即使中间值溢出，最终索引仍可能正确。
+
+GoProof 沿具体的 SSA 路径检查目标函数及实参。搜索最多处理 64 个元素、两层调用，每个函数最多 4096 条指令。此搜索不会产生 VERIFIED。符号验证支持最多 16 个元素的 `sort.IntsAreSorted`，并考虑输入 `[]int` 之间的重叠。需要描述共享内存布局的反例仍为 UNKNOWN。
+
+[单独测试](testdata/grid_test.go) 创建 `NewCartesianGenerator([]int{1,1,1})`，调用 `Next()`，然后将原切片最后两个元素改为 MaxInt 和 2。调用 `Product(nil)` 会触发除零错误。使用独立副本时不会发生此错误。自动扫描尚不能重建该序列，因此 `Product` 仍为 UNKNOWN。其他限制包括方法前置条件、循环分支、`math.Exp` 和 `math.Lgamma`。原生测试的语句覆盖率为 84.7%。
 
 ### humanize.Ordinal(-1)
 

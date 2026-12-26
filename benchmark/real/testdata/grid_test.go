@@ -78,3 +78,25 @@ func checkSubFor(t *testing.T, d []int) {
 func TestSubForOverflow(t *testing.T) {
 	checkSubFor(t, []int{1, math.MaxInt, 2})
 }
+
+// Mutation after construction changes the dimensions used by Product while
+// Next still uses the original row count. Compare with a detached control.
+func TestGeneratorState(t *testing.T) {
+	lens := []int{1, 1, 1}
+	g := NewCartesianGenerator(lens)
+	control := NewCartesianGenerator(slices.Clone(lens))
+	if !g.Next() || !control.Next() {
+		t.Fatal("missing row")
+	}
+	lens[1], lens[2] = math.MaxInt, 2
+	if !slices.Equal(control.Product(nil), []int{0, 0, 0}) || control.Next() {
+		t.Fatal("detached control")
+	}
+	defer func() {
+		e, ok := recover().(runtime.Error)
+		if !ok || !strings.Contains(e.Error(), "integer divide by zero") {
+			t.Fatalf("expected divide by zero, got %v", e)
+		}
+	}()
+	g.Product(nil)
+}

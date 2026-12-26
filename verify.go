@@ -63,15 +63,18 @@ type engine struct {
 	trace           []string
 	traces          map[int][]string
 	*frame
-	pkg        *packages.Package
-	script     strings.Builder
-	checks     []check
-	witnesses  map[string]value
-	reads      []observation
-	active     map[*types.Func]bool
-	references int
-	abstract   bool
-	seq, steps int
+	pkg         *packages.Package
+	script      strings.Builder
+	checks      []check
+	witnesses   map[string]value
+	reads       []observation
+	active      map[*types.Func]bool
+	references  int
+	sliceBases  map[types.Object]string
+	intMemory   string
+	sharedWrite bool
+	abstract    bool
+	seq, steps  int
 }
 
 func (v *engine) bind(x value) value {
@@ -123,7 +126,10 @@ func (v *engine) fail(path, cond, why string) {
 	if v.abstract {
 		why = "inconclusive induction: " + why
 	}
-	uncertain := v.abstract || v.usedRelation
+	uncertain := v.abstract || v.usedRelation || v.sharedWrite
+	if v.sharedWrite {
+		why = "possible slice overlap: " + why
+	}
 	if v.http != nil && v.http.approx {
 		uncertain = true
 		why = "inconclusive HTTP request abstraction: " + why

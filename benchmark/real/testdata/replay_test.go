@@ -17,7 +17,10 @@ type stop struct {
 	got int
 }
 
-func Binomial(n, k int) int        { panic(stop{"Binomial", originalBinomial(n, k)}) }
+var factorialArg, binN, binK int
+
+func factorial(a int) int          { factorialArg = a; panic(stop{"factorial", originalfactorial(a)}) }
+func Binomial(n, k int) int        { binN, binK = n, k; panic(stop{"Binomial", originalBinomial(n, k)}) }
 func NumPermutations(n, k int) int { panic(stop{"NumPermutations", originalNumPermutations(n, k)}) }
 func Card(d []int) int             { panic(stop{"Card", originalCard(d)}) }
 func through(t *testing.T, via string, call func()) (got int) {
@@ -64,8 +67,44 @@ func TestReplay(t *testing.T) {
 			if a < 21 || a > 32 {
 				t.Fatal(a)
 			}
-			got = factorial(a)
+			got = originalfactorial(a)
 			exact = new(big.Int).MulRange(1, int64(a))
+		case "equalPermutationIndex", "indexToEqualPermutation", "PermutationIndex":
+			key := "perm"
+			if name == "indexToEqualPermutation" {
+				key = "dst"
+			}
+			n := get("len(" + key + ")")
+			if n < 22 || n > 65 || get("cap("+key+")") != n || m["nil("+key+")"] != "false" {
+				t.Fatal(m)
+			}
+			data := make([]int, n)
+			for i := range data {
+				data[i] = get(key + "[" + strconv.Itoa(i) + "]")
+				if data[i] != i {
+					t.Fatal(m)
+				}
+			}
+			got = through(t, "factorial", func() {
+				switch name {
+				case "PermutationIndex":
+					if get("n") != n || get("k") != n {
+						t.Fatal(m)
+					}
+					PermutationIndex(data, n, n)
+				case "equalPermutationIndex":
+					equalPermutationIndex(data)
+				default:
+					if get("idx") != 0 {
+						t.Fatal(m)
+					}
+					indexToEqualPermutation(data, 0)
+				}
+			})
+			if factorialArg != n-1 {
+				t.Fatal(factorialArg, n)
+			}
+			exact = new(big.Int).MulRange(1, int64(factorialArg))
 		case "SubFor":
 			if m["nil(sub)"] != "true" || get("len(sub)") != 0 || get("cap(sub)") != 0 || get("idx") != 0 || get("len(dims)") != 3 || get("cap(dims)") != 3 || m["nil(dims)"] != "false" {
 				t.Fatal(m)
@@ -116,11 +155,20 @@ func TestReplay(t *testing.T) {
 				t.Fatal(name, n, k)
 			}
 			switch name {
-			case "Binomial", "Combinations", "NewCombinationGenerator", "IndexToCombination":
+			case "Binomial", "CombinationIndex", "Combinations", "NewCombinationGenerator", "IndexToCombination":
 				exact = new(big.Int).Binomial(int64(n), int64(k))
 				switch name {
 				case "Binomial":
 					got = originalBinomial(n, k)
+				case "CombinationIndex":
+					comb := pair("comb")
+					if k != 2 || comb[0] != n-2 || comb[1] != n-1 {
+						t.Fatal(m)
+					}
+					got = through(t, "Binomial", func() { CombinationIndex(comb, n, k) })
+					if binN != n || binK != k {
+						t.Fatal(binN, binK)
+					}
 				case "Combinations":
 					got = through(t, "Binomial", func() { Combinations(n, k) })
 				case "IndexToCombination":

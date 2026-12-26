@@ -77,6 +77,23 @@ func (v *engine) standardCall(sel *ast.SelectorExpr, n *ast.CallExpr, s state) (
 		return value{}, false
 	}
 	switch fn.Pkg().Path() + "." + fn.Name() {
+	case "sort.IntsAreSorted":
+		if fn.Signature().Recv() != nil || len(n.Args) != 1 {
+			reject("expected int slice")
+		}
+		x := v.expr(n.Args[0], s, nil)
+		length := x.object().length
+		v.checks = append(v.checks, check{fmt.Sprintf("(and %s (> %s 16))", s.path, length), "sortedness exceeds model budget", true})
+		term := "(and true"
+		for i := 1; i < 16; i++ {
+			active := fmt.Sprintf("(< %d %s)", i, length)
+			before := s
+			before.path = v.guard(s.path, active)
+			a := v.read(x, value{term: strconv.Itoa(i - 1)}, before)
+			b := v.read(x, value{term: strconv.Itoa(i)}, before)
+			term += fmt.Sprintf(" (=> %s (<= %s %s))", active, a.integer(), b.integer())
+		}
+		return v.bind(value{term: term + ")", boolean: true}), true
 	case "math.Abs":
 		if len(n.Args) != 1 {
 			reject("expected scalar Abs argument")

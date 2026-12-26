@@ -130,7 +130,18 @@ func (v *engine) makeValue(t types.Type, name string, s *state, zero bool) value
 				a.capacity = v.scalar(types.Typ[types.Int], "cap("+name+")").term
 				fmt.Fprintf(&v.script, "(assert (and (>= %s 0) (<= %s %s) (=> %s (= %s 0))))\n", a.length, a.length, a.capacity, a.nilFlag, a.capacity)
 				a.cell = types.NewVar(token.NoPos, nil, "", t)
-				s.vars[a.cell] = value{data: v.array(b.(*types.Slice).Elem(), a.length, name, false)}
+				storage := v.array(a.elem, a.length, name, false)
+				// Unbounded integer addresses allow both disjoint and overlapping views.
+				if types.Identical(a.elem, types.Typ[types.Int]) {
+					if v.sliceBases == nil {
+						v.sliceBases = map[types.Object]string{a.cell: ""}
+						v.intMemory = storage.array
+					} else {
+						v.sliceBases[a.cell] = v.bind(value{}).term
+						storage.array, storage.original = v.intMemory, v.intMemory
+					}
+				}
+				s.vars[a.cell] = value{data: storage}
 			}
 		}
 	default:
@@ -213,6 +224,13 @@ func (v *engine) selectAt(a *aggregate, array, index string) value {
 	return v.bind(value{term: term, boolean: isBool(a.elem)})
 }
 func (v *engine) absolute(x, i value) value {
+	i = v.relative(x, i)
+	if base := v.sliceBases[x.data.cell]; base != "" {
+		return v.bind(value{term: "(+ " + base + " " + i.integer() + ")"})
+	}
+	return i
+}
+func (v *engine) relative(x, i value) value {
 	if x.data.offset == "" {
 		return i
 	}
@@ -232,7 +250,7 @@ func (v *engine) read(x, i value, s state) value {
 			initial = v.selectAt(a, a.original, idx.term)
 		}
 		visible := v.guard(s.path, "(and (<= 0 "+i.term+") (< "+i.term+" "+x.data.length+"))")
-		v.reads = append(v.reads, observation{a.label, v.bind(value{term: idx.term}).term, visible, initial.term})
+		v.reads = append(v.reads, observation{a.label, v.bind(value{term: v.relative(x, i).term}).term, visible, initial.term})
 	}
 	return y
 }
@@ -266,7 +284,7 @@ func (v *engine) slice(n *ast.SliceExpr, s state, env map[string]value) value {
 	max := bound(n.Max, a.capacity)
 	v.fail(s.path, "(not (<= 0 "+low+" "+high+" "+max+" "+a.capacity+"))", "slice bounds out of range")
 	b.literal = nil
-	b.offset = v.absolute(x, value{term: low}).term
+	b.offset = v.relative(x, value{term: low}).term
 	if low == "0" {
 		b.length = high
 	} else {
@@ -442,6 +460,13 @@ func (v *engine) update(stmt ast.Stmt, s *state) {
 			}
 		}
 		if len(n.Lhs) != len(n.Rhs) {
+			if c, ok := ast.Unparen(n.Rhs[0]).(*ast.CallExpr); ok {
+				if sel, ok := c.Fun.(*ast.SelectorExpr); ok {
+					if fn, ok := v.pkg.TypesInfo.ObjectOf(sel.Sel).(*types.Func); ok && fn.Pkg() != nil && fn.Pkg() != v.pkg.Types {
+						reject("unsupported external call %s", fn.FullName())
+					}
+				}
+			}
 			reject("multi-value assignment")
 		}
 		if len(n.Lhs) > 1 {
@@ -577,6 +602,17 @@ func (v *engine) writeCell(cell types.Object, y value, s *state) {
 		reject("possible alias or callee side effect")
 	}
 	ambiguous := v.references > 1 && (len(v.heap.inputs) != v.references || v.heap.uncertain)
+	if _, tracked := v.sliceBases[cell]; tracked && len(v.sliceBases) > 1 && (len(v.sliceBases) == v.references || len(v.heap.inputs) == 1 && len(v.sliceBases)+1 == v.references && v.independentHeader(v.heap.inputs[0].cell)) {
+		// Witness JSON cannot encode overlapping allocations. Prove universal
+		// properties, but never issue a counterexample relying on this layout.
+		v.sharedWrite = true
+		for other := range v.sliceBases {
+			a := *s.vars[other].object()
+			a.array = y.object().array
+			s.vars[other] = value{data: &a}
+		}
+		return
+	}
 	if v.heap.uncertain && v.plan != nil && v.plan.projectReceiver || ambiguous && !fresh && !v.independentHeader(cell) {
 		reject("possible alias or callee side effect")
 	}

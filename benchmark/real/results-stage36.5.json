@@ -1,0 +1,623 @@
+{
+  "Module": "gonum.org/v1/gonum/stat/combin",
+  "Version": "v0.16.0",
+  "Checked": 30,
+  "Skipped": 0,
+  "Counts": {
+    "FAILED": 18,
+    "PARTIAL": 0,
+    "UNKNOWN": 11,
+    "VERIFIED": 1
+  },
+  "Results": [
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.Binomial",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "k": "2",
+        "n": "4294967294"
+      },
+      "Line": 29,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "80.0%",
+      "Replay": [
+        "-10737418237",
+        "9223372026117357571"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.GeneralizedBinomial",
+      "Status": "UNKNOWN",
+      "Reason": "unsupported external call math.Exp",
+      "Line": 58,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.LogGeneralizedBinomial",
+      "Status": "UNKNOWN",
+      "Reason": "unsupported external call math.Lgamma",
+      "Line": 64,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "75.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.NewCombinationGenerator",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "k": "2",
+        "n": "4294967294"
+      },
+      "Line": 91,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Binomial"
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "-10737418237",
+        "9223372026117357571"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*CombinationGenerator).Next",
+      "Status": "UNKNOWN",
+      "Reason": "unsupported statement *ast.BranchStmt",
+      "Line": 103,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*CombinationGenerator).Combination",
+      "Status": "UNKNOWN",
+      "Reason": "caller assumptions required: unrecovered panic",
+      "Line": 131,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "70.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.Combinations",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "k": "2",
+        "n": "4294967294"
+      },
+      "Line": 155,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Binomial"
+      },
+      "NativeCoverage": "92.3%",
+      "Replay": [
+        "-10737418237",
+        "9223372026117357571"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.nextCombination",
+      "Status": "UNKNOWN",
+      "Reason": "unsupported statement *ast.BranchStmt",
+      "Line": 175,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.CombinationIndex",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "cap(comb)": "2",
+        "comb[0]": "4294967292",
+        "comb[1]": "4294967293",
+        "k": "2",
+        "len(comb)": "2",
+        "n": "4294967294",
+        "nil(comb)": "false"
+      },
+      "Line": 196,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Binomial"
+      },
+      "NativeCoverage": "76.2%",
+      "Replay": [
+        "-10737418237",
+        "9223372026117357571"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.IndexToCombination",
+      "Status": "FAILED",
+      "Reason": "combin.go:42:7 overflow int",
+      "Inputs": {
+        "cap(dst)": "0",
+        "idx": "0",
+        "k": "2",
+        "len(dst)": "0",
+        "n": "4294967294",
+        "nil(dst)": "true"
+      },
+      "Line": 244,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Binomial"
+      },
+      "NativeCoverage": "82.4%",
+      "Replay": [
+        "-10737418237",
+        "9223372026117357571"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.Cartesian",
+      "Status": "FAILED",
+      "Reason": "combin.go:315:3 overflow int",
+      "Inputs": {
+        "cap(lens)": "2",
+        "len(lens)": "2",
+        "lens[0]": "9223372036854775807",
+        "lens[1]": "2",
+        "nil(lens)": "false"
+      },
+      "Line": 292,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Card"
+      },
+      "NativeCoverage": "85.7%",
+      "Replay": [
+        "-2",
+        "18446744073709551614"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.Card",
+      "Status": "FAILED",
+      "Reason": "combin.go:315:3 overflow int",
+      "Inputs": {
+        "cap(dims)": "2",
+        "dims[0]": "9223372036854775807",
+        "dims[1]": "2",
+        "len(dims)": "2",
+        "nil(dims)": "false"
+      },
+      "Line": 306,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "75.0%",
+      "Replay": [
+        "-2",
+        "18446744073709551614"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.NewCartesianGenerator",
+      "Status": "FAILED",
+      "Reason": "combin.go:315:3 overflow int",
+      "Inputs": {
+        "cap(lens)": "2",
+        "len(lens)": "2",
+        "lens[0]": "9223372036854775807",
+        "lens[1]": "2",
+        "nil(lens)": "false"
+      },
+      "Line": 322,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.Card"
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "-2",
+        "18446744073709551614"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*CartesianGenerator).Next",
+      "Status": "UNKNOWN",
+      "Reason": "caller assumptions required: nil pointer dereference",
+      "Line": 339,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*CartesianGenerator).Product",
+      "Status": "UNKNOWN",
+      "Reason": "panic across calls",
+      "Line": 350,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.IdxFor",
+      "Status": "FAILED",
+      "Reason": "combin.go:373:10 overflow int",
+      "Inputs": {
+        "cap(dims)": "2",
+        "cap(sub)": "2",
+        "dims[0]": "9223372036854775807",
+        "dims[1]": "2",
+        "len(dims)": "2",
+        "len(sub)": "2",
+        "nil(dims)": "false",
+        "nil(sub)": "false",
+        "sub[0]": "9223372036854775806",
+        "sub[1]": "1"
+      },
+      "Line": 359,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "83.3%",
+      "Replay": [
+        "-3",
+        "18446744073709551613"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.SubFor",
+      "Status": "FAILED",
+      "Reason": "combin.go:399:3 overflow int",
+      "Inputs": {
+        "cap(dims)": "3",
+        "cap(sub)": "0",
+        "dims[0]": "1",
+        "dims[1]": "9223372036854775807",
+        "dims[2]": "2",
+        "idx": "0",
+        "len(dims)": "3",
+        "len(sub)": "0",
+        "nil(dims)": "false",
+        "nil(sub)": "true"
+      },
+      "Line": 387,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "78.3%",
+      "Replay": [
+        "-2",
+        "18446744073709551614"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.NumPermutations",
+      "Status": "FAILED",
+      "Reason": "combin.go:439:3 overflow int",
+      "Inputs": {
+        "k": "3",
+        "n": "4294967295"
+      },
+      "Line": 427,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "70.0%",
+      "Replay": [
+        "47244640250",
+        "79228162403583873198531280890"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.Permutations",
+      "Status": "FAILED",
+      "Reason": "combin.go:439:3 overflow int",
+      "Inputs": {
+        "k": "3",
+        "n": "4294967295"
+      },
+      "Line": 452,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.NumPermutations"
+      },
+      "NativeCoverage": "85.7%",
+      "Replay": [
+        "47244640250",
+        "79228162403583873198531280890"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.NewPermutationGenerator",
+      "Status": "FAILED",
+      "Reason": "combin.go:439:3 overflow int",
+      "Inputs": {
+        "k": "3",
+        "n": "4294967295"
+      },
+      "Line": 479,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.NumPermutations"
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "47244640250",
+        "79228162403583873198531280890"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*PermutationGenerator).Next",
+      "Status": "UNKNOWN",
+      "Reason": "unsupported callee IndexToPermutation",
+      "Line": 493,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(*PermutationGenerator).Permutation",
+      "Status": "UNKNOWN",
+      "Reason": "caller assumptions required: unrecovered panic",
+      "Line": 511,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "70.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.PermutationIndex",
+      "Status": "FAILED",
+      "Reason": "combin.go:680:3 overflow int",
+      "Inputs": {
+        "cap(perm)": "30",
+        "k": "30",
+        "len(perm)": "30",
+        "n": "30",
+        "nil(perm)": "false",
+        "perm[0]": "0",
+        "perm[10]": "10",
+        "perm[11]": "11",
+        "perm[12]": "12",
+        "perm[13]": "13",
+        "perm[14]": "14",
+        "perm[15]": "15",
+        "perm[16]": "16",
+        "perm[17]": "17",
+        "perm[18]": "18",
+        "perm[19]": "19",
+        "perm[1]": "1",
+        "perm[20]": "20",
+        "perm[21]": "21",
+        "perm[22]": "22",
+        "perm[23]": "23",
+        "perm[24]": "24",
+        "perm[25]": "25",
+        "perm[26]": "26",
+        "perm[27]": "27",
+        "perm[28]": "28",
+        "perm[29]": "29",
+        "perm[2]": "2",
+        "perm[3]": "3",
+        "perm[4]": "4",
+        "perm[5]": "5",
+        "perm[6]": "6",
+        "perm[7]": "7",
+        "perm[8]": "8",
+        "perm[9]": "9"
+      },
+      "Line": 535,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.factorial"
+      },
+      "NativeCoverage": "82.1%",
+      "Replay": [
+        "-7055958792655077376",
+        "8841761993739701954543616000000"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(sortInts).Len",
+      "Status": "VERIFIED",
+      "Line": 586,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": "",
+        "Contracts": [
+          "proof:ensures result \u003e= 0"
+        ]
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(sortInts).Less",
+      "Status": "UNKNOWN",
+      "Reason": "caller assumptions required: index out of bounds",
+      "Line": 590,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.(sortInts).Swap",
+      "Status": "UNKNOWN",
+      "Reason": "caller assumptions required: index out of bounds",
+      "Line": 594,
+      "Auto": {
+        "Scope": "extended-safety",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%"
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.IndexToPermutation",
+      "Status": "FAILED",
+      "Reason": "combin.go:439:3 overflow int",
+      "Inputs": {
+        "cap(dst)": "0",
+        "idx": "0",
+        "k": "3",
+        "len(dst)": "0",
+        "n": "4294967295",
+        "nil(dst)": "true"
+      },
+      "Line": 611,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.NumPermutations"
+      },
+      "NativeCoverage": "89.5%",
+      "Replay": [
+        "47244640250",
+        "79228162403583873198531280890"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.equalPermutationIndex",
+      "Status": "FAILED",
+      "Reason": "combin.go:680:3 overflow int",
+      "Inputs": {
+        "cap(perm)": "30",
+        "len(perm)": "30",
+        "nil(perm)": "false",
+        "perm[0]": "0",
+        "perm[10]": "10",
+        "perm[11]": "11",
+        "perm[12]": "12",
+        "perm[13]": "13",
+        "perm[14]": "14",
+        "perm[15]": "15",
+        "perm[16]": "16",
+        "perm[17]": "17",
+        "perm[18]": "18",
+        "perm[19]": "19",
+        "perm[1]": "1",
+        "perm[20]": "20",
+        "perm[21]": "21",
+        "perm[22]": "22",
+        "perm[23]": "23",
+        "perm[24]": "24",
+        "perm[25]": "25",
+        "perm[26]": "26",
+        "perm[27]": "27",
+        "perm[28]": "28",
+        "perm[29]": "29",
+        "perm[2]": "2",
+        "perm[3]": "3",
+        "perm[4]": "4",
+        "perm[5]": "5",
+        "perm[6]": "6",
+        "perm[7]": "7",
+        "perm[8]": "8",
+        "perm[9]": "9"
+      },
+      "Line": 643,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.factorial"
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "-7055958792655077376",
+        "8841761993739701954543616000000"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.indexToEqualPermutation",
+      "Status": "FAILED",
+      "Reason": "combin.go:680:3 overflow int",
+      "Inputs": {
+        "cap(dst)": "30",
+        "dst[0]": "0",
+        "dst[10]": "10",
+        "dst[11]": "11",
+        "dst[12]": "12",
+        "dst[13]": "13",
+        "dst[14]": "14",
+        "dst[15]": "15",
+        "dst[16]": "16",
+        "dst[17]": "17",
+        "dst[18]": "18",
+        "dst[19]": "19",
+        "dst[1]": "1",
+        "dst[20]": "20",
+        "dst[21]": "21",
+        "dst[22]": "22",
+        "dst[23]": "23",
+        "dst[24]": "24",
+        "dst[25]": "25",
+        "dst[26]": "26",
+        "dst[27]": "27",
+        "dst[28]": "28",
+        "dst[29]": "29",
+        "dst[2]": "2",
+        "dst[3]": "3",
+        "dst[4]": "4",
+        "dst[5]": "5",
+        "dst[6]": "6",
+        "dst[7]": "7",
+        "dst[8]": "8",
+        "dst[9]": "9",
+        "idx": "0",
+        "len(dst)": "30",
+        "nil(dst)": "false"
+      },
+      "Line": 662,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": "gonum.org/v1/gonum/stat/combin.factorial"
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "-7055958792655077376",
+        "8841761993739701954543616000000"
+      ]
+    },
+    {
+      "Function": "gonum.org/v1/gonum/stat/combin.factorial",
+      "Status": "FAILED",
+      "Reason": "combin.go:680:3 overflow int",
+      "Inputs": {
+        "a": "29"
+      },
+      "Line": 677,
+      "Auto": {
+        "Scope": "overflow-review",
+        "Via": ""
+      },
+      "NativeCoverage": "100.0%",
+      "Replay": [
+        "-7055958792655077376",
+        "8841761993739701954543616000000"
+      ]
+    }
+  ]
+}

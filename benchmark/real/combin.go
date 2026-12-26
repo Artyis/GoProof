@@ -45,7 +45,7 @@ func checkCombin(bin, out string, p target) {
 	report.Version = p.version
 	write := func(name string, b []byte) { must(os.WriteFile(filepath.Join(dir, name), b, 0600)) }
 	write("grid_test.go", grid)
-	fmt.Print(string(run(dir, "go", "test", "-count=1", "-run=^Test(Grid|SubForOverflow)$", "-coverprofile=grid.out", ".")))
+	fmt.Print(string(run(dir, "go", "test", "-count=1", "-run=^Test(Grid|SubForOverflow|GeneratorState)$", "-coverprofile=grid.out", ".")))
 	coverage := map[int]string{}
 	for _, line := range strings.Split(string(run(dir, "go", "tool", "cover", "-func=grid.out")), "\n") {
 		cols := strings.Fields(line)
@@ -77,7 +77,7 @@ func checkCombin(bin, out string, p target) {
 	b, err := os.ReadFile(filepath.Join(dir, p.file))
 	must(err)
 	code := string(b)
-	for _, name := range []string{"Binomial", "NumPermutations", "Card"} {
+	for _, name := range []string{"Binomial", "NumPermutations", "Card", "factorial"} {
 		code = strings.Replace(code, "func "+name+"(", "func original"+name+"(", 1)
 	}
 	code = strings.Replace(code, "stride *= dims[i]", "stride *= dims[i]\n replayStride = stride", 1)
@@ -94,7 +94,7 @@ func checkCombin(bin, out string, p target) {
 			r.Replay = &pair
 		}
 	}
-	must(report.validate(364))
+	must(report.validate(365))
 	b, err = json.MarshalIndent(report, "", "  ")
 	must(err)
 	must(os.MkdirAll(filepath.Dir(out), 0755))
@@ -150,7 +150,9 @@ func (r combinReport) validate(stage int) error {
 		}
 	}
 	wantPaths, failures := 6, 11
-	if stage == 364 {
+	if stage == 365 {
+		wantPaths, failures = 12, 18
+	} else if stage == 364 {
 		wantPaths, failures = 8, 14
 	}
 	if paths != wantPaths || counts["VERIFIED"] != 1 || counts["FAILED"] != failures || counts["UNKNOWN"] != 29-failures {
