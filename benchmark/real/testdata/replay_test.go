@@ -10,6 +10,8 @@ import (
 
 // Stop after the actual first call. In particular, do not attempt to
 // allocate a matrix with billions of rows after its size overflowed.
+var replayStride int
+
 type stop struct {
 	fn  string
 	got int
@@ -64,6 +66,17 @@ func TestReplay(t *testing.T) {
 			}
 			got = factorial(a)
 			exact = new(big.Int).MulRange(1, int64(a))
+		case "SubFor":
+			if m["nil(sub)"] != "true" || get("len(sub)") != 0 || get("cap(sub)") != 0 || get("idx") != 0 || get("len(dims)") != 3 || get("cap(dims)") != 3 || m["nil(dims)"] != "false" {
+				t.Fatal(m)
+			}
+			d := []int{get("dims[0]"), get("dims[1]"), get("dims[2]")}
+			if d[0] != 1 || d[1] != int(^uint(0)>>1) || d[2] != 2 {
+				t.Fatal(d)
+			}
+			checkSubFor(t, d)
+			got = replayStride
+			exact = new(big.Int).Mul(big.NewInt(int64(d[1])), big.NewInt(int64(d[2])))
 		case "IdxFor":
 			s, d := pair("sub"), pair("dims")
 			for i, v := range s {
@@ -93,28 +106,37 @@ func TestReplay(t *testing.T) {
 				got = through(t, "Card", func() { NewCartesianGenerator(d) })
 			}
 		default:
+			if name == "IndexToCombination" || name == "IndexToPermutation" {
+				if get("idx") != 0 || m["nil(dst)"] != "true" || get("len(dst)") != 0 || get("cap(dst)") != 0 {
+					t.Fatal(m)
+				}
+			}
 			n, k := get("n"), get("k")
 			if k < 0 || k > 16 || k > n || n > 1<<32 {
 				t.Fatal(name, n, k)
 			}
 			switch name {
-			case "Binomial", "Combinations", "NewCombinationGenerator":
+			case "Binomial", "Combinations", "NewCombinationGenerator", "IndexToCombination":
 				exact = new(big.Int).Binomial(int64(n), int64(k))
 				switch name {
 				case "Binomial":
 					got = originalBinomial(n, k)
 				case "Combinations":
 					got = through(t, "Binomial", func() { Combinations(n, k) })
+				case "IndexToCombination":
+					got = through(t, "Binomial", func() { IndexToCombination(nil, 0, n, k) })
 				case "NewCombinationGenerator":
 					got = through(t, "Binomial", func() { NewCombinationGenerator(n, k) })
 				}
-			case "NumPermutations", "Permutations", "NewPermutationGenerator":
+			case "NumPermutations", "Permutations", "NewPermutationGenerator", "IndexToPermutation":
 				exact = new(big.Int).MulRange(int64(n-k+1), int64(n))
 				switch name {
 				case "NumPermutations":
 					got = originalNumPermutations(n, k)
 				case "Permutations":
 					got = through(t, "NumPermutations", func() { Permutations(n, k) })
+				case "IndexToPermutation":
+					got = through(t, "NumPermutations", func() { IndexToPermutation(nil, 0, n, k) })
 				case "NewPermutationGenerator":
 					got = through(t, "NumPermutations", func() { NewPermutationGenerator(n, k) })
 				}

@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json)
 
 # GoProof 实测六个 Go 库
 
@@ -53,6 +53,14 @@ Binomial differences: 10/16
 11 个 `FAILED` 对应 5 处溢出和 6 个直接调用者。新增的两处是 `Card([MaxInt, 2])` 返回 −2 和 `IdxFor([MaxInt−1, 1], [MaxInt, 2])` 返回 −3。两者的精确结果均超过 MaxInt，不能算作 11 个独立缺陷。
 
 [小规模输入测试](testdata/grid_test.go) 覆盖原始包 83.9% 的语句。[反例回放](testdata/replay_test.go) 将结果与 `math/big` 比较，并在计算大小后、分配内存前停止调用者。长度为 2 的切片搜索仅用于寻找反例。出现 `UNKNOWN` 时，预期退出码为 2。
+
+### Gonum stat/combin · 36.4
+
+在同一版本的 Gonum v0.16.0（Linux amd64）上，原有的 18 个未知结果中有 3 个复现了失败。30 个函数的结果为 **1 VERIFIED、14 FAILED、15 UNKNOWN**。全部 14 个反例均已复现，涉及 6 处溢出和 8 条调用路径。新增路径为 `IndexToCombination` 调用 `Binomial` 和 `IndexToPermutation` 调用 `NumPermutations`。
+
+在原始包中，`combin.SubFor(nil, 0, []int{1, math.MaxInt, 2})` 会触发整数除零异常。所有维度均为正，索引为零。在 64 位平台上，乘积 18446744073709551614 溢出为 −2，再除以 MaxInt 后步长变为零。[原生测试](testdata/grid_test.go) 验证该异常，第二次运行记录中间步长并用 `math/big` 核对。
+
+原生测试覆盖了 84.7% 的语句，包括写入预分配的缓冲区。分析至首个循环结束的代码前缀可用于发现溢出。证明需要分析完整函数。剩余限制包括输入切片可能重叠、生成器状态、外部调用和分析预算。
 
 ### humanize.Ordinal(-1)
 

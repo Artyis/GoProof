@@ -265,6 +265,12 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 	visit := func(node ast.Node) bool {
 		switch a := node.(type) {
 		case *ast.AssignStmt:
+			// Induction havocs scalar destinations only, not a callee's heap.
+			if len(a.Rhs) == 1 {
+				if c, ok := ast.Unparen(a.Rhs[0]).(*ast.CallExpr); ok && (v.builtinName(c) == "copy" || v.assignmentCall(c, a)) {
+					reject("effectful assignment in inductive loop unsupported")
+				}
+			}
 			for _, target := range a.Lhs {
 				mark(target)
 			}

@@ -14,6 +14,7 @@ import (
 // becomes read-only before parallel verification starts.
 type proofPlan struct {
 	overflowOnly    bool
+	probeFirstLoop  bool
 	useRelations    bool
 	relations       map[*types.Func][]clause
 	httpCFG         *sync.Map

@@ -123,17 +123,55 @@ func TestStage363Results(t *testing.T) {
 	if err := json.Unmarshal(b, &report); err != nil {
 		t.Fatal(err)
 	}
-	if err := report.validate(); err != nil {
+	if err := report.validate(363); err != nil {
 		t.Fatal(err)
 	}
 	for i, x := range report.Results {
 		if x.Auto.Via != "" {
 			report.Results[i].Auto.Via = x.Function
-			if report.validate() == nil {
+			if report.validate(363) == nil {
 				t.Fatal("accepted circular witness")
 			}
 			return
 		}
 	}
 	t.Fatal("no forwarded witness")
+}
+
+func TestStage364Results(t *testing.T) {
+	read := func(file string, stage int) combinReport {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r combinReport
+		if err = json.Unmarshal(b, &r); err != nil {
+			t.Fatal(err)
+		}
+		if err = r.validate(stage); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	old := read("results-stage36.3.json", 363)
+	next := read("results-stage36.4.json", 364)
+	for i, x := range next.Results {
+		prev := old.Results[i]
+		if x.Function != prev.Function || x.Line != prev.Line {
+			t.Fatal(x.Function)
+		}
+		switch strings.TrimPrefix(x.Function, next.Module+".") {
+		case "IndexToCombination", "IndexToPermutation", "SubFor":
+			if prev.Status != "UNKNOWN" || x.Status != "FAILED" || x.Inputs["idx"] != "0" {
+				t.Fatal(x)
+			}
+			if x.Line == 387 && (x.Auto.Via != "" || *x.Replay != [2]string{"-2", "18446744073709551614"}) {
+				t.Fatal(x)
+			}
+		default:
+			if x.Status != prev.Status || x.Auto.Via != prev.Auto.Via {
+				t.Fatal(x)
+			}
+		}
+	}
 }

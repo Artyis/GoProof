@@ -13,6 +13,7 @@ import (
 // Structs and arrays are immutable snapshots. A reference identifies a cell in
 // state.vars, so copies of a pointer or slice observe writes on the same path.
 type aggregate struct {
+	freshSlice                 bool
 	readBytes, readError       bool
 	jsonPayload                bool
 	projected                  bool
@@ -444,23 +445,18 @@ func (v *engine) update(stmt ast.Stmt, s *state) {
 			reject("multi-value assignment")
 		}
 		if len(n.Lhs) > 1 {
-			values := make([]value, len(n.Rhs))
-			for i, r := range n.Rhs {
-				values[i] = v.expr(r, *s, nil)
-				if typ := v.pkg.TypesInfo.TypeOf(n.Lhs[i]); typ != nil && types.IsInterface(v.concrete(typ)) {
-					values[i] = v.box(values[i], v.pkg.TypesInfo.TypeOf(r))
-				}
-			}
-			for i, l := range n.Lhs {
-				if _, ok := l.(*ast.Ident); !ok {
-					reject("parallel assignment requires identifiers")
-				}
-				v.write(l, values[i], s)
-			}
+			v.parallelAssign(n, s)
 			return
 		}
 		lhs = n.Lhs[0]
-		rhs = v.expr(n.Rhs[0], *s, nil)
+		if call, ok := ast.Unparen(n.Rhs[0]).(*ast.CallExpr); ok && v.builtinName(call) == "copy" {
+			if _, ok := lhs.(*ast.Ident); !ok || (n.Tok != token.DEFINE && n.Tok != token.ASSIGN) {
+				reject("unsupported copy destination")
+			}
+			rhs = v.copySlice(call, s)
+		} else {
+			rhs = v.expr(n.Rhs[0], *s, nil)
+		}
 		if typ := v.pkg.TypesInfo.TypeOf(lhs); typ != nil && types.IsInterface(v.concrete(typ)) {
 			rhs = v.box(rhs, v.pkg.TypesInfo.TypeOf(n.Rhs[0]))
 		}
@@ -470,7 +466,7 @@ func (v *engine) update(stmt ast.Stmt, s *state) {
 			op = token.ADD
 		case token.SUB_ASSIGN:
 			op = token.SUB
-		case token.AND_ASSIGN, token.OR_ASSIGN, token.XOR_ASSIGN, token.AND_NOT_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN:
+		case token.QUO_ASSIGN, token.REM_ASSIGN, token.AND_ASSIGN, token.OR_ASSIGN, token.XOR_ASSIGN, token.AND_NOT_ASSIGN, token.SHL_ASSIGN, token.SHR_ASSIGN:
 			op = n.Tok - token.ADD_ASSIGN + token.ADD
 		case token.MUL_ASSIGN:
 			op = token.MUL
@@ -482,6 +478,10 @@ func (v *engine) update(stmt ast.Stmt, s *state) {
 	}
 	if op != token.ILLEGAL {
 		old := v.expr(lhs, *s, nil)
+		if op == token.QUO || op == token.REM {
+			v.write(lhs, v.divide(lhs, *s, op, old, rhs), s)
+			return
+		}
 		if bitOps[op] != "" {
 			v.write(lhs, v.bitwise(lhs, op, old, rhs, *s), s)
 			return
@@ -569,7 +569,15 @@ func (v *engine) writePointer(a *aggregate, y value, s *state) {
 	v.writeCell(a.cell, y, s)
 }
 func (v *engine) writeCell(cell types.Object, y value, s *state) {
-	if v.pure && !v.disposable[cell] || v.heap.uncertain && v.plan != nil && v.plan.projectReceiver || v.references > 1 && (len(v.heap.inputs) != v.references || v.heap.uncertain) {
+	fresh := y.data != nil && y.data.freshSlice
+	_, existed := v.entry.vars[cell]
+	// Only storage allocated inside this call is private. A fresh slice
+	// passed by the caller is still observable after an expression call.
+	if v.pure && !v.disposable[cell] && (!fresh || existed) {
+		reject("possible alias or callee side effect")
+	}
+	ambiguous := v.references > 1 && (len(v.heap.inputs) != v.references || v.heap.uncertain)
+	if v.heap.uncertain && v.plan != nil && v.plan.projectReceiver || ambiguous && !fresh && !v.independentHeader(cell) {
 		reject("possible alias or callee side effect")
 	}
 	for _, edge := range v.heap.links[cell] {

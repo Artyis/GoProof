@@ -229,14 +229,7 @@ func (v *engine) expr(e ast.Expr, s state, env map[string]value) value {
 			if !code {
 				reject("division in contracts unsupported")
 			}
-			v.fail(s.path, "(= "+b.term+" 0)", v.location(e)+" division by zero")
-			// SMT div rounds differently for negatives. Go truncates toward zero.
-			q := v.bind(value{term: fmt.Sprintf("(div (abs %s) (abs %s))", a.term, b.term), boolean: false}).term
-			signed := fmt.Sprintf("(ite (= (< %s 0) (< %s 0)) %s (- %s))", a.term, b.term, q, q)
-			if n.Op == token.REM {
-				signed = fmt.Sprintf("(- %s (* %s %s))", a.term, b.term, signed)
-			}
-			return v.arithmetic(e, s, true, signed)
+			return v.divide(e, s, n.Op, a, b)
 		}
 	}
 	reject("unsupported expression %T", e)
@@ -252,4 +245,17 @@ func (v *engine) arithmetic(e ast.Expr, s state, code bool, term string) value {
 		}
 	}
 	return x
+}
+
+func (v *engine) divide(e ast.Expr, s state, op token.Token, a, b value) value {
+	a.integer()
+	b.integer()
+	v.fail(s.path, "(= "+b.term+" 0)", v.location(e)+" division by zero")
+	// SMT div rounds differently for negatives. Go truncates toward zero.
+	q := v.bind(value{term: fmt.Sprintf("(div (abs %s) (abs %s))", a.term, b.term), boolean: false}).term
+	signed := fmt.Sprintf("(ite (= (< %s 0) (< %s 0)) %s (- %s))", a.term, b.term, q, q)
+	if op == token.REM {
+		signed = fmt.Sprintf("(- %s (* %s %s))", a.term, b.term, signed)
+	}
+	return v.arithmetic(e, s, true, signed)
 }

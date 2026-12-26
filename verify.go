@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"maps"
 	"math/big"
@@ -35,18 +36,19 @@ type check struct {
 	uncertain         bool
 }
 type frame struct {
-	deferred   []deferredCall
-	captures   map[*ast.DeferStmt][]types.Object
-	terminal   *ast.CallExpr
-	disposable map[types.Object]bool
-	subst      map[*types.TypeParam]types.Type
-	pure       bool
-	params     map[string]types.Object
-	inputs     map[string]value
-	entry      state
-	outputs    *types.Tuple
-	clauses    []clause
-	finish     func(state, value)
+	assignResults bool
+	deferred      []deferredCall
+	captures      map[*ast.DeferStmt][]types.Object
+	terminal      *ast.CallExpr
+	disposable    map[types.Object]bool
+	subst         map[*types.TypeParam]types.Type
+	pure          bool
+	params        map[string]types.Object
+	inputs        map[string]value
+	entry         state
+	outputs       *types.Tuple
+	clauses       []clause
+	finish        func(state, value)
 }
 type engine struct {
 	usedRelation    bool
@@ -128,7 +130,7 @@ func (v *engine) fail(path, cond, why string) {
 	}
 	// Explicit panic is handled by unwind. For implicit runtime panics we
 	// cannot use the normal return path as evidence of a failed contract.
-	if v.recoveryDepth > 0 && (strings.HasSuffix(why, " division by zero") || why == "failed type assertion" || why == "nil pointer dereference" || why == "index out of bounds" || why == "slice bounds out of range" || why == "assignment to entry in nil map") {
+	if v.recoveryDepth > 0 && (strings.HasSuffix(why, " division by zero") || why == "failed type assertion" || why == "nil pointer dereference" || why == "index out of bounds" || why == "invalid slice size" || why == "slice bounds out of range" || why == "assignment to entry in nil map") {
 		uncertain = true
 		why = "implicit panic under recover: " + why
 	}
@@ -214,6 +216,23 @@ func verifyMode(pkg *packages.Package, f *ast.FuncDecl, name string, cs []clause
 	v.enter(&s, true)
 	if v.concurrent(f) {
 		v.explore(f, s, timeout)
+	} else if v.plan != nil && v.plan.overflowOnly && v.plan.probeFirstLoop {
+		// A later unsupported statement cannot invalidate an earlier
+		// overflow. Never use a prefix to establish safety.
+		end := 0
+		for i, stmt := range f.Body.List {
+			switch stmt.(type) {
+			case *ast.ForStmt, *ast.RangeStmt:
+				end = i + 1
+			}
+			if end > 0 {
+				break
+			}
+		}
+		if end == 0 {
+			reject("no loop prefix")
+		}
+		v.run(f.Body.List[:end], s, func(state) {})
 	} else {
 		v.run(f.Body.List, s, v.end)
 	}
@@ -327,6 +346,7 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 		v.fail(s.path, "(not (<= 100 "+status+" 999))", "invalid final HTTP status")
 	}
 	env := maps.Clone(v.inputs)
+	var returned []value
 	var x value
 	if len(results) > 0 && len(results) != v.outputs.Len() {
 		reject("multi-value expression")
@@ -336,6 +356,9 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 		name := o.Name()
 		if name == "" && v.outputs.Len() == 1 {
 			name = "result"
+		}
+		if v.assignResults && (name == "" || name == "_") {
+			name = fmt.Sprintf("$%d", i)
 		}
 		if name == "" || name == "_" {
 			reject("name each return value")
@@ -354,13 +377,20 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 				}
 				v.terminal, _ = e.(*ast.CallExpr)
 			}
-			x = v.expr(results[i], s, nil)
+			if c, ok := ast.Unparen(results[i]).(*ast.CallExpr); ok && len(results) == 1 && v.builtinName(c) == "copy" {
+				x = v.copySlice(c, &s)
+			} else {
+				x = v.expr(results[i], s, nil)
+			}
 			v.terminal = nil
 			if types.IsInterface(v.concrete(o.Type())) {
 				x = v.box(x, v.pkg.TypesInfo.TypeOf(results[i]))
 			}
 		}
 		env[name] = x
+		if v.assignResults {
+			returned = append(returned, x)
+		}
 	}
 	for _, c := range v.clauses {
 		if !c.requires {
@@ -379,6 +409,9 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 		}
 	}
 	if v.finish != nil {
+		for i, y := range returned {
+			s.vars[v.outputs.At(i)] = y
+		}
 		v.finish(s, x)
 	}
 }
@@ -401,6 +434,12 @@ func (v *engine) run(stmts []ast.Stmt, s state, done func(state)) {
 			if a, ok := stmt.(*ast.AssignStmt); ok && v.http != nil && v.httpDrain(a, stmts, s) {
 				stmts = stmts[1:]
 				continue
+			}
+			if a, ok := stmt.(*ast.AssignStmt); ok && v.http == nil && v.observe == nil && len(a.Rhs) == 1 && (a.Tok == token.ASSIGN || a.Tok == token.DEFINE) {
+				if call, ok := ast.Unparen(a.Rhs[0]).(*ast.CallExpr); ok && v.assignmentCall(call, a) {
+					v.inlineAssign(call, s, func(next state) { v.run(stmts, next, done) }, a.Lhs)
+					return
+				}
 			}
 			v.update(stmt, &s)
 		case *ast.DeferStmt:
@@ -443,6 +482,10 @@ func (v *engine) run(stmts []ast.Stmt, s state, done func(state)) {
 				v.expr(call.Args[0], s, nil)
 				v.unwind(nil, s, true)
 				return
+			}
+			if v.builtinName(call) == "copy" {
+				v.copySlice(call, &s)
+				continue
 			}
 			if v.builtinName(call) == "delete" {
 				v.putMap(v.expr(call.Args[0], s, nil), v.expr(call.Args[1], s, nil), value{}, &s, true)

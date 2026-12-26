@@ -15,6 +15,9 @@ func (l List) Len()int{return len(l)}
 func (l List) At(i int)int{return l[i]}
 func Product(xs []int)int{p:=1;for _,v:=range xs{if v<1{panic("invalid")};p*=v};return p}
 func Wrap(values []int)[]int{n:=Product(values);return make([]int,n)}
+func Via(dst []int,idx int,xs []int)[]int{if idx<0||idx>=Product(xs){panic("bad")};return nil}
+func Block(dst []int,idx int,xs []int)[]int{if idx<0||idx>=0||idx>=Product(xs){panic("bad")};return nil}
+func Prefix(out []int,i int,a []int)int{if len(a)>1{return 0};p:=1;for _,v:=range a{p*=v};return p/a[0]}
 func Guard(xs []int)[]int{if len(xs)>1{return nil};n:=Product(xs);return make([]int,n)}
 func Transformed(xs []int)[]int{n:=Product(xs[:0]);return make([]int,n)}
 func Earlier(xs []int)[]int{panic("early"); n:=Product(xs);return make([]int,n)}
@@ -28,7 +31,7 @@ func Explicit(xs []int)int{return 1}
 	var buf bytes.Buffer
 	code := scanCLI([]string{"-extended", "-json", "."}, &buf, &buf)
 	var s scanReport
-	if err := json.Unmarshal(buf.Bytes(), &s); err != nil || !s.Extended || code != 2 || s.Skipped != 0 || s.Checked != 11 {
+	if err := json.Unmarshal(buf.Bytes(), &s); err != nil || !s.Extended || code != 2 || s.Skipped != 0 || s.Checked != 14 {
 		t.Fatal(code, buf.String())
 	}
 	seen := map[string]bool{}
@@ -39,6 +42,10 @@ func Explicit(xs []int)int{return 1}
 		}
 		seen[name] = true
 		switch name {
+		case "Via":
+			if r.Status != "FAILED" || r.Auto == nil || r.Auto.Via != "sample.Product" || r.Inputs["idx"] != "0" || r.Inputs["nil(dst)"] != "true" {
+				t.Fatal(r)
+			}
 		case "Product", "Wrap":
 			key := "xs"
 			if name == "Wrap" {
@@ -48,6 +55,11 @@ func Explicit(xs []int)int{return 1}
 				}
 			}
 			if r.Status != "FAILED" || r.Inputs[key+"[0]"] != strconv.Itoa(int(^uint(0)>>1)) || r.Inputs[key+"[1]"] != "2" || r.Inputs["len("+key+")"] != "2" || r.Inputs["cap("+key+")"] != "2" {
+				t.Fatal(r)
+			}
+		case "Transformed":
+			// Product(xs[:0]) always returns one, so make is safe.
+			if r.Status != "VERIFIED" || r.Auto == nil || r.Auto.Via != "" {
 				t.Fatal(r)
 			}
 		case "(List).Len":

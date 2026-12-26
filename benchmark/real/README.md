@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json) · [Gonum 36.3 JSON](results-stage36.3.json) · [Gonum 36.4 JSON](results-stage36.4.json)
 
 # GoProof on six Go libraries
 
@@ -53,6 +53,14 @@ On Linux amd64 with Gonum v0.16.0, `scan .` selected 3 of 30 functions. With no 
 The 11 `FAILED` results cover five overflow sites and six direct callers. The two new sites are `Card([MaxInt, 2])` returning −2 and `IdxFor([MaxInt−1, 1], [MaxInt, 2])` returning −3. Both exact results exceed MaxInt. Counting each caller as a separate defect would overstate the impact.
 
 [Small inputs](testdata/grid_test.go) exercised 83.9% of statements in the original package. [Witness replay](testdata/replay_test.go) compares arithmetic with `math/big` and stops callers immediately after size calculation, before allocation. The two-element slice search can only produce counterexamples. Expect exit code 2 with `UNKNOWN`.
+
+### Gonum stat/combin · 36.4
+
+On the same Gonum v0.16.0 (Linux amd64), three of the previous 18 unknowns produced reproducible failures. Across 30 functions we got **1 VERIFIED, 14 FAILED, 15 UNKNOWN**. All 14 witnesses replayed, covering six overflow sites and eight caller paths. The two new paths reach `Binomial` from `IndexToCombination` and `NumPermutations` from `IndexToPermutation`.
+
+`combin.SubFor(nil, 0, []int{1, math.MaxInt, 2})` panics on integer division by zero in the original package. The dimensions are positive and the index is zero. On 64-bit Go the product 18446744073709551614 wraps to −2. Dividing by MaxInt then sets the stride to zero. The [native test](testdata/grid_test.go) checks the panic. A second run records the intermediate stride and compares it with `math/big`.
+
+Native tests exercised 84.7% of statements, including writes to preallocated buffers. Checking a prefix through the first loop can expose an overflow. A proof requires the full function. Open cases include potentially overlapping inputs, generator state, external calls and analysis limits.
 
 ### humanize.Ordinal(-1)
 

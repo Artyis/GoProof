@@ -45,7 +45,7 @@ func checkCombin(bin, out string, p target) {
 	report.Version = p.version
 	write := func(name string, b []byte) { must(os.WriteFile(filepath.Join(dir, name), b, 0600)) }
 	write("grid_test.go", grid)
-	fmt.Print(string(run(dir, "go", "test", "-count=1", "-run=^TestGrid$", "-coverprofile=grid.out", ".")))
+	fmt.Print(string(run(dir, "go", "test", "-count=1", "-run=^Test(Grid|SubForOverflow)$", "-coverprofile=grid.out", ".")))
 	coverage := map[int]string{}
 	for _, line := range strings.Split(string(run(dir, "go", "tool", "cover", "-func=grid.out")), "\n") {
 		cols := strings.Fields(line)
@@ -80,6 +80,7 @@ func checkCombin(bin, out string, p target) {
 	for _, name := range []string{"Binomial", "NumPermutations", "Card"} {
 		code = strings.Replace(code, "func "+name+"(", "func original"+name+"(", 1)
 	}
+	code = strings.Replace(code, "stride *= dims[i]", "stride *= dims[i]\n replayStride = stride", 1)
 	write(p.file, []byte(code))
 	write("replay_test.go", replay)
 	fmt.Print(string(run(dir, "go", "test", "-count=1", "-run=^TestReplay$", ".")))
@@ -93,7 +94,7 @@ func checkCombin(bin, out string, p target) {
 			r.Replay = &pair
 		}
 	}
-	must(report.validate())
+	must(report.validate(364))
 	b, err = json.MarshalIndent(report, "", "  ")
 	must(err)
 	must(os.MkdirAll(filepath.Dir(out), 0755))
@@ -101,7 +102,7 @@ func checkCombin(bin, out string, p target) {
 	fmt.Println("Gonum:", report.Checked, "selected,", report.Skipped, "skipped,", report.Counts, len(got), "confirmed")
 }
 
-func (r combinReport) validate() error {
+func (r combinReport) validate(stage int) error {
 	if r.Module != "gonum.org/v1/gonum/stat/combin" || r.Version != "v0.16.0" || r.Checked != 30 || r.Skipped != 0 || len(r.Results) != 30 {
 		return fmt.Errorf("changed corpus: %d checked, %d skipped", r.Checked, r.Skipped)
 	}
@@ -148,8 +149,12 @@ func (r combinReport) validate() error {
 			return fmt.Errorf("unexpected status %s", x.Status)
 		}
 	}
-	if paths != 6 || counts["VERIFIED"] != 1 || counts["FAILED"] != 11 || counts["UNKNOWN"] != 18 {
-		return fmt.Errorf("unexpected stage 36.3 results %v, %d paths", counts, paths)
+	wantPaths, failures := 6, 11
+	if stage == 364 {
+		wantPaths, failures = 8, 14
+	}
+	if paths != wantPaths || counts["VERIFIED"] != 1 || counts["FAILED"] != failures || counts["UNKNOWN"] != 29-failures {
+		return fmt.Errorf("unexpected stage %d results %v, %d paths", stage, counts, paths)
 	}
 	for k, n := range counts {
 		if n != r.Counts[k] {

@@ -3,7 +3,9 @@ package combin
 import (
 	"math"
 	"math/big"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -22,12 +24,12 @@ func TestGrid(t *testing.T) {
 				t.Fatal(n, k, x, y)
 			}
 			for i, row := range c {
-				if !g.Next() || !slices.Equal(row, g.Combination(nil)) || CombinationIndex(row, n, k) != i || !slices.Equal(row, IndexToCombination(nil, i, n, k)) {
+				if !g.Next() || !slices.Equal(row, g.Combination(nil)) || !slices.Equal(row, g.Combination(make([]int, k))) || CombinationIndex(row, n, k) != i || !slices.Equal(row, IndexToCombination(nil, i, n, k)) {
 					t.Fatal(n, k, i, row)
 				}
 			}
 			for i, row := range ps {
-				if !h.Next() || !slices.Equal(row, h.Permutation(nil)) || PermutationIndex(row, n, k) != i {
+				if !h.Next() || !slices.Equal(row, h.Permutation(nil)) || !slices.Equal(row, h.Permutation(make([]int, k))) || PermutationIndex(row, n, k) != i {
 					t.Fatal(n, k, i, row)
 				}
 			}
@@ -45,7 +47,7 @@ func TestGrid(t *testing.T) {
 				t.Fatal(dims)
 			}
 			for i, row := range rows {
-				if !g.Next() || !slices.Equal(row, g.Product(nil)) || !slices.Equal(row, []int{i / b, i % b}) || IdxFor(row, dims) != i {
+				if !g.Next() || !slices.Equal(row, g.Product(nil)) || !slices.Equal(row, g.Product(make([]int, 2))) || !slices.Equal(row, []int{i / b, i % b}) || IdxFor(row, dims) != i {
 					t.Fatal(dims, i, row)
 				}
 			}
@@ -60,4 +62,19 @@ func TestGrid(t *testing.T) {
 			t.Fatal(n)
 		}
 	}
+}
+
+func checkSubFor(t *testing.T, d []int) {
+	t.Helper()
+	defer func() {
+		e, ok := recover().(runtime.Error)
+		if !ok || !strings.Contains(e.Error(), "integer divide by zero") {
+			t.Fatalf("expected divide by zero for %v, got %v", d, e)
+		}
+	}()
+	SubFor(nil, 0, d)
+}
+
+func TestSubForOverflow(t *testing.T) {
+	checkSubFor(t, []int{1, math.MaxInt, 2})
 }

@@ -56,6 +56,22 @@ func (o options) extendedSafety(p *packages.Package, f *ast.FuncDecl, name strin
 	args := p.TypesInfo.Defs[f.Name].Type().(*types.Signature).Params()
 	params := p.TypesInfo.Defs[callee.Name].Type().(*types.Signature).Params()
 	inputs := map[string]string{}
+	for i := 0; i < args.Len()-params.Len(); i++ {
+		x := args.At(i)
+		if x.Name() == "" || x.Name() == "_" {
+			return r
+		}
+		switch {
+		case types.Identical(x.Type(), types.Typ[types.Int]):
+			inputs[x.Name()] = "0"
+		case types.Identical(x.Type(), types.NewSlice(types.Typ[types.Int])):
+			inputs["nil("+x.Name()+")"] = "true"
+			inputs["len("+x.Name()+")"] = "0"
+			inputs["cap("+x.Name()+")"] = "0"
+		default:
+			return r
+		}
+	}
 	for key, val := range hit.Inputs {
 		k := forwardKey(key, params, args)
 		if k == "" {
@@ -72,7 +88,7 @@ func (o options) extendedSafety(p *packages.Package, f *ast.FuncDecl, name strin
 // Keep the witness in caller coordinates, even when argument names differ.
 func forwardKey(key string, params, args *types.Tuple) string {
 	for i := range params.Len() {
-		from, to := params.At(i).Name(), args.At(i).Name()
+		from, to := params.At(i).Name(), args.At(args.Len()-params.Len()+i).Name()
 		switch {
 		case key == from || strings.HasPrefix(key, from+"["):
 			return to + key[len(from):]
@@ -100,28 +116,42 @@ func returnsLength(p *packages.Package, f *ast.FuncDecl) bool {
 	return ok && p.TypesInfo.ObjectOf(id) == types.Universe.Lookup("len")
 }
 
-// Search for a concrete overflow on two-element integer slices. Use the
+// Search for a concrete overflow on short integer slices. Use the
 // target word size, check both bounds before indexing and never export an
 // UNSAT result from the restricted domain.
 func (o options) sliceOverflow(p *packages.Package, f *ast.FuncDecl) (result, bool) {
 	sig := p.TypesInfo.Defs[f.Name].Type().(*types.Signature)
 	n := sig.Params().Len()
-	if f.Recv != nil || n < 1 || n > 2 || !productLoop(f) {
+	if f.Recv != nil || n < 1 || n > 3 || !productLoop(f) {
 		return result{}, false
 	}
 	maxInt := int64(1)<<(p.TypesSizes.Sizeof(types.Typ[types.Int])*8-1) - 1
 	var cs []clause
 	for i := range n {
 		x := sig.Params().At(i)
-		if !types.Identical(x.Type(), types.NewSlice(types.Typ[types.Int])) || x.Name() == "" || x.Name() == "_" || x.Name() == "len" || x.Name() == "cap" {
+		if x.Name() == "" || x.Name() == "_" || x.Name() == "len" || x.Name() == "cap" || x.Name() == "nil" {
 			return result{}, false
 		}
-		lo, hi := maxInt, 2
-		if i+1 < n {
-			lo--
-			hi--
+		var expr string
+		switch {
+		case n == 3 && i == 1 && types.Identical(x.Type(), types.Typ[types.Int]):
+			expr = x.Name() + "==0"
+		case !types.Identical(x.Type(), types.NewSlice(types.Typ[types.Int])):
+			return result{}, false
+		case n == 3 && i == 0:
+			expr = x.Name() + "==nil"
+		case n == 3 && i == 2:
+			expr = fmt.Sprintf("len(%[1]s)==3 && cap(%[1]s)==3 && %[1]s[0]==1 && %[1]s[1]==%[2]d && %[1]s[2]==2", x.Name(), maxInt)
+		case n == 3:
+			return result{}, false
+		default:
+			lo, hi := maxInt, 2
+			if i+1 < n {
+				lo--
+				hi--
+			}
+			expr = fmt.Sprintf("len(%[1]s)==2 && cap(%[1]s)==2 && %[1]s[0]==%[2]d && %[1]s[1]==%[3]d", x.Name(), lo, hi)
 		}
-		expr := fmt.Sprintf("len(%[1]s)==2 && cap(%[1]s)==2 && %[1]s[0]==%[2]d && %[1]s[1]==%[3]d", x.Name(), lo, hi)
 		pred, err := parser.ParseExpr(expr)
 		if err != nil {
 			return result{}, false
@@ -130,6 +160,7 @@ func (o options) sliceOverflow(p *packages.Package, f *ast.FuncDecl) (result, bo
 	}
 	plan := *o.plan
 	plan.overflowOnly = true
+	plan.probeFirstLoop = n == 3
 	if plan.unroll == 0 || plan.unroll > 2 {
 		plan.unroll = 2
 	}
@@ -141,14 +172,53 @@ func (o options) sliceOverflow(p *packages.Package, f *ast.FuncDecl) (result, bo
 	return r, true
 }
 
-// Only lift an overflow when the first evaluated call receives every
-// parameter unchanged. A guard, transformation or earlier effect vetoes it.
+// Only lift an overflow when the first evaluated call receives a suffix of
+// the parameters unchanged. A guard, transformation or earlier effect vetoes it.
 func firstForward(p *packages.Package, f *ast.FuncDecl) *ast.FuncDecl {
 	if f.Recv != nil || f.Type.TypeParams != nil || len(f.Body.List) == 0 {
 		return nil
 	}
+	params := p.TypesInfo.Defs[f.Name].Type().(*types.Signature).Params()
 	var e ast.Expr
 	switch s := f.Body.List[0].(type) {
+	case *ast.IfStmt:
+		// With the index fixed to zero, i < 0 || i >= size(...) always
+		// evaluates size. No init or other guard may run before the call.
+		or, ok := ast.Unparen(s.Cond).(*ast.BinaryExpr)
+		if !ok || s.Init != nil || or.Op != token.LOR {
+			return nil
+		}
+		left, ok := ast.Unparen(or.X).(*ast.BinaryExpr)
+		if !ok || left.Op != token.LSS {
+			return nil
+		}
+		z, ok := left.Y.(*ast.BasicLit)
+		if !ok || z.Value != "0" {
+			return nil
+		}
+		right, ok := ast.Unparen(or.Y).(*ast.BinaryExpr)
+		if !ok || right.Op != token.GEQ {
+			return nil
+		}
+		a, ok := left.X.(*ast.Ident)
+		b, ok2 := right.X.(*ast.Ident)
+		if !ok || !ok2 || p.TypesInfo.Uses[a] != p.TypesInfo.Uses[b] {
+			return nil
+		}
+		c, ok := ast.Unparen(right.Y).(*ast.CallExpr)
+		if !ok {
+			return nil
+		}
+		found := false
+		for i := 0; i < params.Len()-len(c.Args); i++ {
+			if params.At(i) == p.TypesInfo.Uses[a] && types.Identical(params.At(i).Type(), types.Typ[types.Int]) {
+				found = true
+			}
+		}
+		if !found {
+			return nil
+		}
+		e = c
 	case *ast.AssignStmt:
 		if s.Tok != token.DEFINE || len(s.Rhs) != 1 {
 			return nil
@@ -210,14 +280,14 @@ func firstForward(p *packages.Package, f *ast.FuncDecl) *ast.FuncDecl {
 	if !ok || fn.Pkg() != p.Types || fn.Signature().Variadic() {
 		return nil
 	}
-	params := p.TypesInfo.Defs[f.Name].Type().(*types.Signature).Params()
-	if len(call.Args) != params.Len() || params.Len() != fn.Signature().Params().Len() {
+	if len(call.Args) > params.Len() || len(call.Args) != fn.Signature().Params().Len() {
 		return nil
 	}
 	for i, arg := range call.Args {
 		x, ok := arg.(*ast.Ident)
 		dst := fn.Signature().Params().At(i)
-		if !ok || p.TypesInfo.Uses[x] != params.At(i) || !types.Identical(dst.Type(), params.At(i).Type()) {
+		argParam := params.At(params.Len() - len(call.Args) + i)
+		if !ok || p.TypesInfo.Uses[x] != argParam || !types.Identical(dst.Type(), argParam.Type()) {
 			return nil
 		}
 	}

@@ -94,6 +94,8 @@ In your trusted Go module run `goproof scan ./internal/api` with your own packag
 
 Scan selects explicit contracts, supported integer and Boolean helpers, and named HTTP handlers. Query values are limited to 20 bytes. A nil receiver field in an example may be impossible after normal construction. Check caller assumptions. A VERIFIED result covers only the modeled properties. Skipped declarations have no verdict. PARTIAL and UNKNOWN indicate gaps.
 
+For integer and boolean slices, GoProof models `make` with length and optional capacity up to 1 MiB of backing storage and `copy` of up to 16 elements, including overlapping views. Multiple assignments evaluate slice indices before writes. For `ok := g.Next()`, GoProof tracks receiver changes on each return path. Larger operations and uncertain aliasing between inputs can yield `UNKNOWN`.
+
 ## CI baseline
 
 Record once on a trusted branch. Have reviewers check the report and commit the baseline. Use the same tool version, package patterns in the same order, build environment and working directory relative to the module.

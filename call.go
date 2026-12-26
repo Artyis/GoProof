@@ -70,6 +70,11 @@ func (v *engine) call(n *ast.CallExpr, s state, env map[string]value) value {
 		s.vars[cell] = v.zero(typ)
 		return value{data: &aggregate{cell: cell, nilFlag: "false", elem: typ}}
 	}
+	if builtin && id.Name == "make" && len(n.Args) >= 2 {
+		if sl, ok := v.pkg.TypesInfo.TypeOf(n).Underlying().(*types.Slice); ok {
+			return v.makeSlice(n, sl, s)
+		}
+	}
 	if builtin && id.Name == "make" && len(n.Args) == 1 {
 		if m, ok := v.pkg.TypesInfo.TypeOf(n).Underlying().(*types.Map); ok {
 			return v.dictionary(m, "", &s, "empty")
@@ -114,6 +119,12 @@ func (v *engine) call(n *ast.CallExpr, s state, env map[string]value) value {
 // Statement calls resume the caller separately for every return path. Calls in
 // expressions are pure, so their scalar results can be joined using ite.
 func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
+	return v.inlineAssign(n, s, resume, nil)
+}
+
+// An assignment is a sequence point. Resume the caller on each return
+// path with its own heap and scalar results instead of merging side effects.
+func (v *engine) inlineAssign(n *ast.CallExpr, s state, resume func(state), lhs []ast.Expr) value {
 	target := v.pkg
 	var id *ast.Ident
 	var fn *types.Func
@@ -181,7 +192,7 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 	sig := fn.Signature()
 	want := 1
 	if resume != nil {
-		want = 0
+		want = len(lhs)
 	}
 	// With f(prefix, xs...) Go passes the slice itself, preserving its
 	// offset, capacity and backing cell. Packed variadics need a new array.
@@ -220,6 +231,7 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 	}
 	parent, parentPkg := v.frame, v.pkg
 	callee.pure = parent.pure || resume == nil
+	callee.assignResults = len(lhs) > 0
 	if n == parent.terminal && !parent.pure {
 		callee.disposable = map[types.Object]bool{}
 		for _, arg := range args {
@@ -240,11 +252,21 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 		if resume != nil {
 			caller := s.clone()
 			caller.path = end.path
-			for obj := range caller.vars {
-				caller.vars[obj] = end.vars[obj]
+			for obj, y := range end.vars {
+				// Include new anonymous storage reachable through receiver fields.
+				if _, ok := caller.vars[obj]; ok || obj.Pkg() == nil && obj.Name() == "" {
+					caller.vars[obj] = y
+				}
 			}
 			v.frame, v.pkg = parent, parentPkg
 			delete(v.active, fn)
+			for i, dst := range lhs {
+				y := end.vars[sig.Results().At(i)]
+				if y.data != nil || y.term == "" {
+					reject("expected scalar assignment result")
+				}
+				v.write(dst, y, &caller)
+			}
 			resume(caller)
 			v.frame, v.pkg = callee, target
 			v.active[fn] = true
@@ -278,4 +300,21 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 		reject("missing return in %s", id)
 	}
 	return result
+}
+
+func (v *engine) assignmentCall(c *ast.CallExpr, a *ast.AssignStmt) bool {
+	for _, l := range a.Lhs {
+		if _, ok := l.(*ast.Ident); !ok || v.pkg.TypesInfo.TypeOf(l) != nil && types.IsInterface(v.pkg.TypesInfo.TypeOf(l)) {
+			return false
+		}
+	}
+	switch f := c.Fun.(type) {
+	case *ast.Ident:
+		_, ok := v.pkg.TypesInfo.ObjectOf(f).(*types.Func)
+		return ok && len(a.Lhs) > 1
+	case *ast.SelectorExpr:
+		sel := v.pkg.TypesInfo.Selections[f]
+		return sel != nil && sel.Kind() == types.MethodVal
+	}
+	return false
 }
