@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json)
 
 # GoProof on six Go libraries
 
@@ -40,7 +40,11 @@ Binomial differences: 10/16
 
 On the original unannotated package, both `scan` and `verify -auto` found the first input above. The product overflows before division by two, although the exact answer fits in int64. The original contract checks a separate 16-input range. Gonum documents that it does not check overflow. We compare the actual automatic witness against `math/big.Int.Binomial` outside the grid.
 
-For multiplication in loops, an extra search tries at most two iterations and integer arguments with magnitudes below 2^(bit width/2). It can report only a concrete overflow as the first failing check on that path. Otherwise normal verification continues. The search cannot establish VERIFIED. A full automatic package scan still returns UNKNOWN for factorial at the loop cutoff.
+For multiplication in loops, an extra search tries at most two iterations and integer arguments with magnitudes below 2^(bit width/2). It can report only a concrete overflow as the first failing check on that path. Otherwise normal verification continues. The search cannot establish VERIFIED.
+
+### Gonum factorial · 36.2
+
+With default settings, if a product loop reaches the unrolling limit, GoProof searches up to 32 iterations with integer inputs in [−32, 32]. This search can find an overflow, never prove safety. On the original Gonum v0.16.0 code without contracts, it found `a=29`. The harness replays that input and checks the boundary against `math/big` on amd64. `20!` fits in int64. `21!` returns −4249290049419214848 instead of 51090942171709440000. This is a representation limit. The replay is separate from the 27 JSON cases. On `stat/combin`, `goproof scan .` checked 3 functions and skipped 27.
 
 ### humanize.Ordinal(-1)
 
@@ -52,12 +56,13 @@ Build from this checkout. The v0.3.0 binaries predate these changes.
 
 0.3.1-dev · Linux amd64 · Go 1.27.3 · Z3 5.5.0 · cvc5 1.1.2 · 5 s
 
-The harness downloads pinned modules, checks their sums, runs automatic checks on abs and Binomial, then inserts [reviewable contracts](projects.go) into temporary copies. It checks each predicate and its negation separately, restores the original sources and executes native checks. Use an isolated environment because this runs third-party Go code.
+The harness downloads pinned modules, checks their sums, runs automatic checks on abs, Binomial and factorial, then inserts [reviewable contracts](projects.go) into temporary copies. It checks each predicate and its negation separately, restores the original sources and executes native checks. Use an isolated environment because this runs third-party Go code.
 
 ```sh
 go build -o .goproof/goproof .
 .goproof/goproof doctor
+go run ./benchmark -bin .goproof/goproof -max-unknown 0 -cvc5 cvc5
 go run ./benchmark/real -bin .goproof/goproof -unroll 3 -cvc5 cvc5 -out .goproof/real.json
 ```
 
-All 27 negated controls failed as expected. Native checks confirmed all three contract failures and both automatic overflow witnesses, and contradicted none of the 24 proofs. The original 925,607 checks include 12 differing inputs across three cases. Automatic replays are separate. This does not estimate overall accuracy. The report uses three loop unfoldings. Timeout behavior and witnesses can vary.
+All 27 negated controls failed as expected. Native checks confirmed all three contract failures and all three automatic overflow witnesses, and contradicted none of the 24 proofs. The original 925,607 checks include 12 differing inputs across three cases. Automatic replays are separate. This does not estimate overall accuracy. The report uses three loop unfoldings. Timeout behavior and witnesses can vary.

@@ -6,6 +6,8 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	goversion "go/version"
+	"strconv"
 	"strings"
 )
 
@@ -76,7 +78,22 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 		}
 		l.post = func(st *state) {
 			if n.Post != nil {
+				// Propagate small literal counters for fixed bounds. Always keep
+				// the normal update and its overflow obligation.
+				var counter types.Object
+				var literal string
+				if inc, ok := n.Post.(*ast.IncDecStmt); ok && inc.Tok == token.INC {
+					if id, ok := inc.X.(*ast.Ident); ok {
+						if cmp, ok := n.Cond.(*ast.BinaryExpr); ok && v.pkg.TypesInfo.Types[cmp.Y].Value != nil {
+							counter = v.pkg.TypesInfo.ObjectOf(id)
+							literal = st.vars[counter].term
+						}
+					}
+				}
 				v.update(n.Post, st)
+				if i, e := strconv.ParseUint(literal, 10, 31); e == nil && scalarType(counter.Type()) {
+					st.vars[counter] = value{term: strconv.FormatUint(i+1, 10)}
+				}
 			}
 		}
 	case *ast.RangeStmt:
@@ -96,14 +113,28 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 		l.counter = i
 		l.limit = seq.data.length
 		s.vars[i] = value{term: "0"}
-		l.condition = func(st state) string { return "(< " + st.vars[i].term + " " + seq.data.length + ")" }
+		l.condition = func(st state) string {
+			idx := st.vars[i].term
+			if a, e := strconv.Atoi(idx); e == nil {
+				if b, e := strconv.Atoi(seq.data.length); e == nil {
+					return strconv.FormatBool(a < b)
+				}
+			}
+			return "(< " + idx + " " + seq.data.length + ")"
+		}
 		l.before = func(st *state) {
 			v.write(key, st.vars[i], st)
 			if n.Value != nil {
 				v.write(n.Value, v.read(seq, st.vars[i], *st), st)
 			}
 		}
-		l.post = func(st *state) { st.vars[i] = v.bind(value{term: "(+ " + st.vars[i].term + " 1)"}) }
+		l.post = func(st *state) {
+			if k, e := strconv.ParseUint(st.vars[i].term, 10, 31); e == nil {
+				st.vars[i] = value{term: strconv.FormatUint(k+1, 10)}
+				return
+			}
+			st.vars[i] = v.bind(value{term: "(+ " + st.vars[i].term + " 1)"})
+		}
 	}
 	inv := v.invariants(stmt)
 	if len(inv) == 0 && v.inferGuard {
@@ -112,8 +143,8 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 	// Go allocates distinct per-iteration locals. Avoid conflating their
 	// addresses with a single go/types object across loop iterations.
 	ast.Inspect(stmt, func(node ast.Node) bool {
-		// A deferred closure may outlive this iteration. The current frame
-		// has a single slot per declaration, not a cell per iteration.
+		// Snapshot only read-only scalar captures at the end of a Go 1.22+
+		// iteration. Earlier defers may observe a later write to their cell.
 		if d, ok := node.(*ast.DeferStmt); ok {
 			ast.Inspect(d.Call, func(ref ast.Node) bool {
 				id, ok := ref.(*ast.Ident)
@@ -122,13 +153,21 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 				}
 				obj, ok := v.pkg.TypesInfo.Uses[id].(*types.Var)
 				if ok && !obj.IsField() && obj.Pos() >= stmt.Pos() && obj.Pos() < d.Pos() {
-					reject("defer captures loop variable %s", id.Name)
+					if len(inv) > 0 || !v.finalCapture(l.body, d, obj) {
+						reject("defer captures loop variable %s", id.Name)
+					}
+					if v.captures == nil {
+						v.captures = map[*ast.DeferStmt][]types.Object{}
+					}
+					v.captures[d] = append(v.captures[d], obj)
 				}
 				return true
 			})
 		}
 		if a, ok := node.(*ast.SliceExpr); ok {
-			if _, array := v.pkg.TypesInfo.TypeOf(a.X).Underlying().(*types.Array); array {
+			r, header := stmt.(*ast.RangeStmt)
+			// The range operand is evaluated once, before the first iteration.
+			if _, array := v.pkg.TypesInfo.TypeOf(a.X).Underlying().(*types.Array); array && !(header && ast.Unparen(r.X) == a) {
 				reject("array view in loop unsupported")
 			}
 		}
@@ -146,10 +185,16 @@ func (v *engine) loop(stmt ast.Stmt, s state, next func(state)) {
 		var unfold func(state, int)
 		unfold = func(st state, depth int) {
 			cond := l.condition(st)
-			exit := st.clone()
-			exit.path = v.guard(st.path, "(not "+cond+")")
-			next(exit)
-			st.path = v.guard(st.path, cond)
+			if cond == "false" {
+				next(st)
+				return
+			}
+			if cond != "true" {
+				exit := st.clone()
+				exit.path = v.guard(st.path, "(not "+cond+")")
+				next(exit)
+				st.path = v.guard(st.path, cond)
+			}
 			if depth == limit {
 				v.checks = append(v.checks, check{st.path, fmt.Sprintf("unsupported loop beyond %d iterations without invariant", limit), true})
 				return
@@ -285,4 +330,32 @@ func descendingGuard(n ast.Stmt) []clause {
 		return true
 	})
 	return inv
+}
+
+func (v *engine) finalCapture(body *ast.BlockStmt, d *ast.DeferStmt, obj types.Object) bool {
+	if len(body.List) == 0 || body.List[len(body.List)-1] != d || !scalarType(obj.Type()) {
+		return false
+	}
+	lit, ok := d.Call.Fun.(*ast.FuncLit)
+	if !ok {
+		return false
+	}
+	for _, stmt := range lit.Body.List {
+		a, ok := stmt.(*ast.AssignStmt)
+		if !ok {
+			return false
+		}
+		for _, lhs := range a.Lhs {
+			id, ok := ast.Unparen(lhs).(*ast.Ident)
+			if !ok || v.pkg.TypesInfo.ObjectOf(id) == obj {
+				return false
+			}
+		}
+	}
+	for file, ver := range v.pkg.TypesInfo.FileVersions {
+		if file.Pos() <= d.Pos() && d.End() <= file.End() {
+			return goversion.Compare(ver, "go1.22") >= 0
+		}
+	}
+	return false
 }

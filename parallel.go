@@ -177,6 +177,7 @@ func (p *program) compile(body *ast.BlockStmt, root bool) int {
 	}
 	p.threads = append(p.threads, nil)
 	var code, defers []event
+	var returns []int
 	var block func(*ast.BlockStmt, bool)
 	block = func(body *ast.BlockStmt, nested bool) {
 		for pos, stmt := range body.List {
@@ -341,7 +342,7 @@ func (p *program) compile(body *ast.BlockStmt, root bool) int {
 					reject("unsupported concurrent expression")
 				}
 			case *ast.DeferStmt:
-				if nested {
+				if nested || len(returns) > 0 {
 					reject("conditional defer unsupported")
 				}
 				d := p.method(n.Call)
@@ -351,13 +352,14 @@ func (p *program) compile(body *ast.BlockStmt, root bool) int {
 				d.stmt = n
 				defers = append(defers, d)
 			case *ast.ReturnStmt:
-				if nested || pos != len(body.List)-1 {
+				if !root && nested || pos != len(body.List)-1 {
 					reject("expected final return")
 				}
 				if root {
 					if len(n.Results) == 1 {
 						if u, ok := ast.Unparen(n.Results[0]).(*ast.UnaryExpr); ok && u.Op == token.ARROW {
 							add(event{kind: "receive", obj: p.receiveResource(u.X)})
+							returns = append(returns, len(code))
 							add(event{kind: "return", expr: u})
 							continue
 						}
@@ -365,6 +367,7 @@ func (p *program) compile(body *ast.BlockStmt, root bool) int {
 					for _, x := range n.Results {
 						p.scalar(x)
 					}
+					returns = append(returns, len(code))
 					add(event{kind: "return"})
 				}
 			default:
@@ -374,10 +377,13 @@ func (p *program) compile(body *ast.BlockStmt, root bool) int {
 	}
 	block(body, false)
 	if root && (len(code) == 0 || code[len(code)-1].kind != "return") {
-		if p.v.outputs.Len() != 0 {
-			reject("explicit return required")
-		}
+		// Reaching this implicit return with results is rejected by end.
+		returns = append(returns, len(code))
 		code = append(code, event{kind: "return", stmt: body})
+	}
+	// Early returns skip the remaining branch and jump to the epilogue.
+	for _, pc := range returns {
+		code[pc].arg = len(code)
 	}
 	for i := len(defers) - 1; i >= 0; i-- {
 		code = append(code, defers[i])

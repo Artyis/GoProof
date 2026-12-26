@@ -59,7 +59,11 @@ func TestPublishedResults030(t *testing.T) {
 
 // Compare like-for-like: neither input domains nor contract predicates can
 // change when a regression report is regenerated.
-func TestStage361Results(t *testing.T) {
+func TestStage361Results(t *testing.T) { checkRealResults(t, "results-stage36.1.json") }
+func TestStage362Results(t *testing.T) { checkRealResults(t, "results-stage36.2.json") }
+
+func checkRealResults(t *testing.T, file string) {
+	t.Helper()
 	load := func(file string) []row {
 		t.Helper()
 		b, err := os.ReadFile(file)
@@ -72,7 +76,7 @@ func TestStage361Results(t *testing.T) {
 		}
 		return rows
 	}
-	before, after := load("results-v0.3.0.json"), load("results-stage36.1.json")
+	before, after := load("results-v0.3.0.json"), load(file)
 	if len(before) != len(after) {
 		t.Fatal("changed corpus")
 	}

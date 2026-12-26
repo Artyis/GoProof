@@ -73,7 +73,7 @@ Exit 1 means new FAILED results. Exit 2 means an invalid comparison or run error
 | [Gobra](https://github.com/viperproject/gobra) | Modular verification of Go programs using Viper |
 | **GoProof** | Explicit contracts, selected unannotated helpers and HTTP handlers, CI baselines |
 
-**0.3.1-dev** · 500 regression cases with known answers. 223 valid contracts proved, 222 violations detected, 55 inconclusive. No incorrect verdicts on this suite.
+**0.3.1-dev** · 500 regression cases with known answers. 250 valid contracts proved, 250 violations confirmed, 0 UNKNOWN. No incorrect verdicts observed across 12,500 Go runs.
 
 ![Benchmark of 500 cases](docs/benchmark.svg)
 

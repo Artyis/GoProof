@@ -266,7 +266,11 @@ func (v *engine) slice(n *ast.SliceExpr, s state, env map[string]value) value {
 	v.fail(s.path, "(not (<= 0 "+low+" "+high+" "+max+" "+a.capacity+"))", "slice bounds out of range")
 	b.literal = nil
 	b.offset = v.absolute(x, value{term: low}).term
-	b.length = v.bind(value{term: "(- " + high + " " + low + ")"}).term
+	if low == "0" {
+		b.length = high
+	} else {
+		b.length = v.bind(value{term: "(- " + high + " " + low + ")"}).term
+	}
 	b.capacity = v.bind(value{term: "(- " + max + " " + low + ")"}).term
 	if b.text {
 		b.capacity = b.length
@@ -565,7 +569,7 @@ func (v *engine) writePointer(a *aggregate, y value, s *state) {
 	v.writeCell(a.cell, y, s)
 }
 func (v *engine) writeCell(cell types.Object, y value, s *state) {
-	if v.pure || v.heap.uncertain && v.plan != nil && v.plan.projectReceiver || v.references > 1 && (len(v.heap.inputs) != v.references || v.heap.uncertain) {
+	if v.pure && !v.disposable[cell] || v.heap.uncertain && v.plan != nil && v.plan.projectReceiver || v.references > 1 && (len(v.heap.inputs) != v.references || v.heap.uncertain) {
 		reject("possible alias or callee side effect")
 	}
 	for _, edge := range v.heap.links[cell] {

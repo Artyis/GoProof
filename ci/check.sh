@@ -15,7 +15,7 @@ bin=.goproof/goproof
 cat .goproof/coverage.json
 # Keep the release check usable locally with Z3 alone.
 if command -v cvc5 >/dev/null 2>&1; then
-  go run ./benchmark -bin "$bin" -max-unknown 60 -cvc5 cvc5
+  go run ./benchmark -bin "$bin" -max-unknown 0 -cvc5 cvc5
 else
-  go run ./benchmark -bin "$bin" -max-unknown 60
+  go run ./benchmark -bin "$bin" -max-unknown 0
 fi

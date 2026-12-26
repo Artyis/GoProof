@@ -217,6 +217,11 @@ func (v *engine) expr(e ast.Expr, s state, env map[string]value) value {
 		}
 		switch n.Op {
 		case token.LSS, token.LEQ, token.GTR, token.GEQ:
+			if x, err := strconv.ParseUint(a.term, 10, 64); err == nil {
+				if y, err := strconv.ParseUint(b.term, 10, 64); err == nil {
+					return value{term: strconv.FormatBool(constant.Compare(constant.MakeUint64(x), n.Op, constant.MakeUint64(y))), boolean: true}
+				}
+			}
 			return v.bind(value{term: term, boolean: true})
 		case token.ADD, token.SUB, token.MUL:
 			return v.arithmetic(e, s, code, term)

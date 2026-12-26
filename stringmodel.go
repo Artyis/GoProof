@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 	"strconv"
@@ -76,6 +77,42 @@ func (v *engine) standardCall(sel *ast.SelectorExpr, n *ast.CallExpr, s state) (
 		return value{}, false
 	}
 	switch fn.Pkg().Path() + "." + fn.Name() {
+	case "math.Abs":
+		if len(n.Args) != 1 {
+			reject("expected scalar Abs argument")
+		}
+		x := v.expr(n.Args[0], s, nil)
+		if x.width() != 64 {
+			reject("expected float64")
+		}
+		return fp(64, "(fp.abs "+x.term+")"), true
+	case "strings.Compare", "strings.Trim", "strings.IndexByte":
+		// Evaluate only compile-time constants. In particular, never skip
+		// evaluating a call or assume unknown bytes equal a literal.
+		if len(n.Args) != 2 {
+			reject("expected two string operation arguments")
+		}
+		a, b := v.pkg.TypesInfo.Types[n.Args[0]].Value, v.pkg.TypesInfo.Types[n.Args[1]].Value
+		if a == nil || b == nil || a.Kind() != constant.String {
+			reject("expected constant string operation")
+		}
+		text := constant.StringVal(a)
+		if fn.Name() == "IndexByte" {
+			k, ok := constant.Uint64Val(constant.ToInt(b))
+			if !ok || k > 255 {
+				reject("expected constant byte")
+			}
+			return value{term: numeral(strconv.Itoa(strings.IndexByte(text, byte(k))))}, true
+		}
+		if b.Kind() != constant.String {
+			reject("expected constant string")
+		}
+		other := constant.StringVal(b)
+		if fn.Name() == "Compare" {
+			return value{term: numeral(strconv.Itoa(strings.Compare(text, other)))}, true
+		}
+		trimmed := strings.Trim(text, other)
+		return v.stringValue("", &trimmed), true
 	case "math/bits.Len", "math/bits.Len8", "math/bits.Len16", "math/bits.Len32", "math/bits.Len64":
 		return v.bitLength(n.Args[0], s), true
 	case "strings.HasPrefix", "strings.HasSuffix":

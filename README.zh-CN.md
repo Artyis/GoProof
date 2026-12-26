@@ -73,7 +73,7 @@ goproof scan -baseline goproof-baseline.json -json ./... > scan.json
 | [Gobra](https://github.com/viperproject/gobra) | 基于 Viper 对 Go 程序进行模块化验证 |
 | **GoProof** | 检查显式契约、受支持的无注解函数和 HTTP 处理函数，并通过 CI 基线跟踪新增问题 |
 
-**0.3.1-dev** · 500 个已知答案的回归用例中，证明了 223 个有效契约，发现 222 处违规，55 个无法判定。该测试集上没有错误判定。
+**0.3.1-dev** · 500 个已知答案的回归用例中，证明了 250 个有效契约，确认了 250 处违规，0 个 UNKNOWN。12,500 次 Go 运行未发现错误判定。
 
 ![GoProof 在 500 道基准测试题上的结果](docs/benchmark.svg)
 

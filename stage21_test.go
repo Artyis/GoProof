@@ -43,7 +43,7 @@ func TestVerify21Runtime(t *testing.T) {
 
 func TestVerify21Statuses(t *testing.T) {
 	want := map[string]string{
-		"Alias": "FAILED", "Capture": "UNKNOWN", "CaptureRange": "UNKNOWN", "LocalCapture": "UNKNOWN",
+		"Alias": "FAILED", "Capture": "FAILED", "CaptureRange": "FAILED", "LocalCapture": "FAILED",
 		"GenericPtr": "FAILED", "GenericAssert": "FAILED", "GenericNew": "FAILED", "GenericSlice": "FAILED", "GenericValue": "FAILED",
 		"DistinctType": "VERIFIED", "SameType": "VERIFIED", "OuterCapture": "VERIFIED", "DivRem": "VERIFIED", "Short": "VERIFIED",
 		"Minimum": "FAILED", "WrongIndex": "FAILED",

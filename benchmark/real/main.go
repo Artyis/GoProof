@@ -261,6 +261,9 @@ func check(bin, cross string, p target, limit int) []row {
 		}
 	}
 
+	if p.pkg == "combin" {
+		checkFactorial(dir, bin, cross, p)
+	}
 	auto := automatic(dir, bin, cross, p, limit)
 	actual := verify(dir, bin, cross, p, original, false, limit)
 	negative := verify(dir, bin, cross, p, original, true, limit)

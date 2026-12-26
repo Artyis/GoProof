@@ -12,6 +12,13 @@ import (
 var nilValue = value{data: &aggregate{nilFlag: "true"}}
 
 func (v *engine) call(n *ast.CallExpr, s state, env map[string]value) value {
+	if env == nil && len(n.Args) == 1 && v.pkg.TypesInfo.Types[n.Fun].IsType() {
+		dst, ok := v.pkg.TypesInfo.TypeOf(n).Underlying().(*types.Pointer)
+		src, ptr := v.pkg.TypesInfo.TypeOf(n.Args[0]).Underlying().(*types.Pointer)
+		if ok && ptr && scalarType(dst.Elem()) && types.Identical(dst.Elem().Underlying(), src.Elem().Underlying()) {
+			return v.expr(n.Args[0], s, nil)
+		}
+	}
 	if v.http != nil && env == nil {
 		if x, ok := v.protocolAtLeast(n, s); ok {
 			return x
@@ -213,6 +220,18 @@ func (v *engine) inline(n *ast.CallExpr, s state, resume func(state)) value {
 	}
 	parent, parentPkg := v.frame, v.pkg
 	callee.pure = parent.pure || resume == nil
+	if n == parent.terminal && !parent.pure {
+		callee.disposable = map[types.Object]bool{}
+		for _, arg := range args {
+			if arg.data == nil || arg.data.cell == nil {
+				continue
+			}
+			cell := arg.data.cell
+			if _, entry := parent.entry.vars[cell]; !entry && cell.Pkg() == v.pkg.Types && cell.Parent() != nil && cell.Parent() != v.pkg.Types.Scope() && scalarType(cell.Type()) {
+				callee.disposable[cell] = true
+			}
+		}
+	}
 	v.frame, v.pkg = callee, target
 	v.active[fn] = true
 	defer func() { v.frame, v.pkg = parent, parentPkg; delete(v.active, fn) }()

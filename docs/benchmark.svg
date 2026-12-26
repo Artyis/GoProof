@@ -1,17 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="140" viewBox="0 0 900 140" role="img" aria-labelledby="title">
-  <title id="title">500 contracts · 223 verified · 222 violations detected · 55 unknown</title>
+  <title id="title">500 contracts · 250 verified · 250 violations detected · 0 unknown</title>
   <rect width="900" height="140" rx="14" fill="#101d2f"/>
   <g font-family="ui-monospace, monospace" font-size="16" fill="#e1eaf4">
     <text x="30" y="34" font-weight="bold">GoProof Benchmark</text>
     <text x="870" y="34" text-anchor="end">n = 500</text>
-    <path d="M30 55h374.64" stroke="#45d4af" stroke-width="16"/>
-    <path d="M404.64 55h372.96" stroke="#ff976f" stroke-width="16"/>
-    <path d="M777.6 55H870" stroke="#93a6c2" stroke-width="16"/>
+    <path d="M30 55h420" stroke="#45d4af" stroke-width="16"/>
+    <path d="M450 55h420" stroke="#ff976f" stroke-width="16"/>
     <g font-size="20" font-weight="bold">
-      <text x="30" y="100" fill="#45d4af">223 VERIFIED</text>
-      <text x="405" y="100" fill="#ff976f">222 detected</text>
-      <text x="870" y="100" fill="#c0cee3" text-anchor="end">55 UNKNOWN</text>
+      <text x="30" y="100" fill="#45d4af">250 VERIFIED</text>
+      <text x="450" y="100" fill="#ff976f">250 detected</text>
+      <text x="870" y="100" fill="#c0cee3" text-anchor="end">0 UNKNOWN</text>
     </g>
-    <text x="30" y="124">44.6%</text><text x="405" y="124">44.4%</text><text x="870" y="124" text-anchor="end">11%</text>
+    <text x="30" y="124">50%</text><text x="450" y="124">50%</text><text x="870" y="124" text-anchor="end">0%</text>
   </g>
 </svg>

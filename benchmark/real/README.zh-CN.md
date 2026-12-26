@@ -1,4 +1,4 @@
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json)
+[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [v0.3.0 JSON](results-v0.3.0.json) · [36.1 JSON](results-stage36.1.json) · [36.2 JSON](results-stage36.2.json)
 
 # GoProof 实测六个 Go 库
 
@@ -40,7 +40,11 @@ Binomial differences: 10/16
 
 在未加注解的原始包上，`scan` 和 `verify -auto` 都找到了上面的第一个输入。最终结果可用 int64 表示，但除以二之前的乘法溢出。原契约覆盖另一组 16 个输入。Gonum 文档注明不检查溢出。自动反例在原样本之外单独与 `math/big.Int.Binomial` 对照。
 
-循环含乘法时，额外搜索最多两次迭代，整型参数的绝对值小于 2^(位宽/2)。仅当路径上首个违规是具体溢出时才报告，否则继续正常验证。此搜索不会产生 VERIFIED。自动扫描整个包时，factorial 仍因循环展开上限而得到 UNKNOWN。
+循环含乘法时，额外搜索最多两次迭代，整型参数的绝对值小于 2^(位宽/2)。仅当路径上首个违规是具体溢出时才报告，否则继续正常验证。此搜索不会产生 VERIFIED。
+
+### Gonum factorial · 36.2
+
+默认设置下，含乘法的循环达到展开上限后，GoProof 会在整数输入范围 [−32, 32] 内额外搜索最多 32 次迭代。该搜索只能发现溢出，不能证明安全性。在没有契约的 Gonum v0.16.0 原始代码中找到了 `a=29`。工具在 amd64 上重放该输入并用 `math/big` 检查边界。`20!` 可用 int64 表示，`21!` 返回 −4249290049419214848，精确值为 51090942171709440000。这是位宽限制。此检查独立于 JSON 中的 27 个用例。 在 `stat/combin` 中，`goproof scan .` 检查了 3 个函数，跳过了 27 个。
 
 ### humanize.Ordinal(-1)
 
@@ -52,12 +56,13 @@ Binomial differences: 10/16
 
 0.3.1-dev · Linux amd64 · Go 1.27.3 · Z3 5.5.0 · cvc5 1.1.2 · 5 s
 
-工具下载固定版本并校验模块，对 abs 和 Binomial 运行自动检查，在临时副本中加入[契约](projects.go)，分别验证每个谓词及其否定，随后恢复原始代码并运行原生检查。由于会执行第三方代码，请使用隔离环境。
+工具下载固定版本并校验模块，对 abs、Binomial 和 factorial 运行自动检查，在临时副本中加入[契约](projects.go)，分别验证每个谓词及其否定，随后恢复原始代码并运行原生检查。由于会执行第三方代码，请使用隔离环境。
 
 ```sh
 go build -o .goproof/goproof .
 .goproof/goproof doctor
+go run ./benchmark -bin .goproof/goproof -max-unknown 0 -cvc5 cvc5
 go run ./benchmark/real -bin .goproof/goproof -unroll 3 -cvc5 cvc5 -out .goproof/real.json
 ```
 
-27 个否定契约均按预期得到 FAILED。原生检查确认了三处违规和两个自动溢出反例，没有推翻任何一个证明。原来的 925607 次检查中，12 个输入差异对应三个案例。自动反例单独检查。这些数据不能代表整体准确率。本实验循环展开上限为三次，超时和反例可能变化。
+27 个否定契约均按预期得到 FAILED。原生检查确认了三处违规和三个自动溢出反例，没有推翻任何一个证明。原来的 925607 次检查中，12 个输入差异对应三个案例。自动反例单独检查。这些数据不能代表整体准确率。本实验循环展开上限为三次，超时和反例可能变化。

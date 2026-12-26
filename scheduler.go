@@ -339,6 +339,7 @@ func (sc *scheduler) step(w *world, i int, e event) bool {
 	case "update":
 		v.update(e.stmt, &w.state)
 	case "return":
+		t.pc = e.arg
 		if e.expr != nil {
 			w.vars[v.outputs.At(0)] = t.temp
 			v.returned(nil, w.state)

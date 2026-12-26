@@ -35,15 +35,18 @@ type check struct {
 	uncertain         bool
 }
 type frame struct {
-	deferred []*ast.BlockStmt
-	subst    map[*types.TypeParam]types.Type
-	pure     bool
-	params   map[string]types.Object
-	inputs   map[string]value
-	entry    state
-	outputs  *types.Tuple
-	clauses  []clause
-	finish   func(state, value)
+	deferred   []deferredCall
+	captures   map[*ast.DeferStmt][]types.Object
+	terminal   *ast.CallExpr
+	disposable map[types.Object]bool
+	subst      map[*types.TypeParam]types.Type
+	pure       bool
+	params     map[string]types.Object
+	inputs     map[string]value
+	entry      state
+	outputs    *types.Tuple
+	clauses    []clause
+	finish     func(state, value)
 }
 type engine struct {
 	usedRelation    bool
@@ -199,6 +202,10 @@ func verifyMode(pkg *packages.Package, f *ast.FuncDecl, name string, cs []clause
 		if v.plan != nil && v.plan.overflowOnly && !x.boolean {
 			bits := pkg.TypesSizes.Sizeof(p.Type()) * 4
 			limit := new(big.Int).Lsh(big.NewInt(1), uint(bits))
+			if v.plan.unroll > 16 {
+				// Keep deeper witnesses small enough for concrete replay.
+				limit.SetInt64(int64(v.plan.unroll) + 1)
+			}
 			fmt.Fprintf(&v.script, "(assert (< (abs %s) %s))\n", x.integer(), limit)
 		}
 		s.vars[p] = x
@@ -338,7 +345,17 @@ func (v *engine) postconditions(results []ast.Expr, s state) {
 		}
 		x = s.vars[o]
 		if len(results) > 0 {
+			// A final scalar call may mutate local cells that are dead on
+			// return. No other operand, defer or caller can observe them.
+			if v.finish == nil && v.outputs.Len() == 1 && len(v.deferred) == 0 && v.observe == nil && v.http == nil {
+				e := ast.Unparen(results[i])
+				if b, ok := e.(*ast.BinaryExpr); ok && v.pkg.TypesInfo.Types[b.Y].Value != nil {
+					e = ast.Unparen(b.X)
+				}
+				v.terminal, _ = e.(*ast.CallExpr)
+			}
 			x = v.expr(results[i], s, nil)
+			v.terminal = nil
 			if types.IsInterface(v.concrete(o.Type())) {
 				x = v.box(x, v.pkg.TypesInfo.TypeOf(results[i]))
 			}
@@ -399,7 +416,14 @@ func (v *engine) run(stmts []ast.Stmt, s state, done func(state)) {
 				return true
 			})
 			old := v.deferred
-			v.deferred = append(old, lit.Body)
+			d := deferredCall{body: lit.Body}
+			for _, obj := range v.captures[n] {
+				if d.saved == nil {
+					d.saved = map[types.Object]value{}
+				}
+				d.saved[obj] = s.vars[obj]
+			}
+			v.deferred = append(old, d)
 			v.run(stmts, s, done)
 			v.deferred = old
 			v.recoveryDepth = prior

@@ -3,7 +3,13 @@ package main
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 )
+
+type deferredCall struct {
+	body  *ast.BlockStmt
+	saved map[types.Object]value
+}
 
 // Retain the defer stack for this path only. A closure sees named results
 // after return expressions have been evaluated, and runs in LIFO order.
@@ -25,7 +31,10 @@ func (v *engine) unwind(results []ast.Expr, s state, panicking bool) {
 		}
 	}
 	for i := len(v.deferred) - 1; i >= 0; i-- {
-		for _, stmt := range v.deferred[i].List {
+		for obj, x := range v.deferred[i].saved {
+			s.vars[obj] = x
+		}
+		for _, stmt := range v.deferred[i].body.List {
 			switch st := stmt.(type) {
 			case *ast.AssignStmt, *ast.IncDecStmt:
 				v.update(stmt, &s)

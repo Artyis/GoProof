@@ -191,6 +191,18 @@ func (o options) autoVerify(p *packages.Package, f *ast.FuncDecl, name string) (
 	}
 	// No inferred preconditions. A failing guess must never hide a real fault.
 	safety := check(nil)
+	// Retry an exhausted default budget only to search for a concrete
+	// overflow. Never turn a bounded search into a safety proof.
+	if safety.Status == "UNKNOWN" && strings.HasPrefix(safety.Reason, "unsupported loop beyond ") && o.plan != nil && (o.plan.unroll == 0 || o.plan.unroll == 16) && productLoop(f) {
+		probe := *o.plan
+		probe.overflowOnly = true
+		probe.unroll = 32
+		x := verifyMode(p, f, name, nil, o.solver, min(o.timeout, time.Second), nil, o.cross, false, &probe)
+		if x.Status == "FAILED" && strings.Contains(x.Reason, " overflow ") {
+			x.Auto = a
+			safety = x
+		}
+	}
 	if safety.Status == "FAILED" {
 		switch {
 		case safety.Reason == "unrecovered panic":
